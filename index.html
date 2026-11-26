@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Photo Filter — HYA Studio</title>
+<style>
+:root {
+  --bg: #1a1a1a;
+  --surface: #222;
+  --surface2: #2a2a2a;
+  --surface3: #333;
+  --border: #383838;
+  --accent: #c9a96e;
+  --accent-dark: #b8975a;
+  --text: #e8e8e8;
+  --text-muted: #888;
+  --selected-bg: rgba(201,169,110,0.12);
+  --selected-border: #c9a96e;
+  --danger: #e74c3c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
+
+/* TITLEBAR */
+#titlebar {
+  height: 38px;
+  background: #111;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+  border-bottom: 1px solid #000;
+  gap: 10px;
+}
+#titlebar .app-title { font-size: 12px; color: var(--text-muted); letter-spacing: .5px; }
+#titlebar .accent { color: var(--accent); font-weight: 600; }
+.win-controls { margin-left: auto; display: flex; gap: 2px; -webkit-app-region: no-drag; }
+.win-btn { width: 32px; height: 26px; background: none; border: none; color: var(--text-muted); cursor: pointer; border-radius: 4px; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.win-btn:hover { background: var(--surface3); color: var(--text); }
+.win-btn.close:hover { background: #c0392b; color: #fff; }
+
+/* TOOLBAR */
+#toolbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.tb-label { color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .6px; white-space: nowrap; }
+#nameFilter {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  width: 220px;
+  outline: none;
+  transition: border-color .15s;
+}
+#nameFilter:focus { border-color: var(--accent); }
+.sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+
+/* STAR FILTER BUTTONS */
+.star-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: #888;
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all .12s;
+  white-space: nowrap;
+}
+.star-btn:hover { border-color: #f39c12; color: #f39c12; }
+.star-btn.active { background: #f39c12; color: #1a1a1a; border-color: #f39c12; font-weight: 600; }
+
+/* COLOR FILTER */
+.color-filter-group { display: flex; gap: 5px; align-items: center; }
+.cf-btn {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all .12s;
+  flex-shrink: 0;
+}
+.cf-btn:hover { transform: scale(1.2); }
+.cf-btn.active { border-color: #fff; box-shadow: 0 0 0 1px var(--accent); transform: scale(1.1); }
+.cf-btn[data-c="0"] { background: var(--surface3); border: 2px solid var(--border); }
+
+/* CLEAR FILTER BTN */
+.clear-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font-size: 11px;
+  transition: all .12s;
+}
+.clear-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* FOLDER BAR */
+#folderbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+#folderPath { font-size: 11px; color: var(--text-muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-btn {
+  background: var(--accent);
+  border: none;
+  color: #1a1a1a;
+  border-radius: 4px;
+  padding: 4px 12px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .12s;
+}
+.folder-btn:hover { background: var(--accent-dark); }
+
+/* ACTION BAR */
+#actionbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 5px 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.act-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 11px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all .12s;
+  white-space: nowrap;
+}
+.act-btn:hover { border-color: var(--accent); color: var(--accent); }
+.act-btn.primary { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 600; }
+.act-btn.primary:hover { background: var(--accent-dark); }
+.act-btn:disabled { opacity: .35; cursor: not-allowed; pointer-events: none; }
+.act-btn.cut-active { background: rgba(231,76,60,.15); border-color: #e74c3c; color: #e74c3c; }
+#filein-mode {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+#filein-mode:hover, #filein-mode:focus { border-color: var(--accent); }
+
+#stats { margin-left: auto; font-size: 11px; color: var(--text-muted); display: flex; gap: 12px; }
+#stats b { color: var(--accent); }
+
+/* GRID WRAPPER */
+#grid-wrapper { flex: 1; overflow-y: auto; padding: 12px; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; contain: layout style; }
+#grid-wrapper { overflow-anchor: none; }
+
+/* CARD */
+.card {
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color .12s;
+  position: relative;
+}
+.card:hover { border-color: var(--border); }
+.card:hover .card-img img { transform: scale(1.03); }
+.card.selected { border-color: var(--selected-border); background: var(--selected-bg); }
+.card.cut-pending { opacity: .4; }
+
+.card-img { position: relative; aspect-ratio: 2/3; background: #111; overflow: hidden; contain: layout paint; }
+.card { will-change: transform; }
+.card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-img .raw-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--text-muted); font-size: 11px; }
+.card-img .raw-placeholder span { font-size: 30px; }
+
+/* Color dot top-right */
+.c-dot { position: absolute; top: 5px; right: 5px; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.6); }
+
+.card-meta { padding: 4px 6px 5px; }
+.card-name { font-size: 10px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 3px; }
+.star-row { display: flex; gap: 1px; margin-bottom: 3px; }
+.s-icon { font-size: 12px; color: #3a3a3a; cursor: pointer; line-height: 1; transition: color .1s, transform .1s; }
+.s-icon.on { color: #f39c12; }
+.s-icon:hover { color: #f39c12; transform: scale(1.2); }
+.color-row { display: flex; gap: 3px; }
+/* NOTE */
+.note-preview { font-size: 9px; color: #b8975a; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; max-width: 100%; }
+.note-preview:empty { display: none; }
+.note-input-wrap { padding: 0 6px 5px; display: none; }
+.card.note-open .note-input-wrap { display: block; }
+.note-textarea { width: 100%; background: #1a1a1a; border: 1px solid var(--accent); color: var(--text); border-radius: 3px; padding: 3px 5px; font-size: 10px; font-family: inherit; resize: none; outline: none; min-height: 40px; }
+.note-icon { color: #b8975a; font-size: 10px; cursor: pointer; margin-left: 2px; flex-shrink: 0; }
+.lb-note-wrap { padding: 8px 14px; border-top: 1px solid var(--border); flex-shrink: 0; }
+.lb-note-label { font-size: 10px; color: var(--text-muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: .5px; }
+.lb-note-textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 4px; padding: 5px 8px; font-size: 12px; font-family: inherit; resize: none; outline: none; min-height: 52px; transition: border-color .12s; }
+.lb-note-textarea:focus { border-color: var(--accent); }
+.cd-btn { width: 10px; height: 10px; border-radius: 50%; cursor: pointer; border: 1px solid transparent; transition: transform .1s; }
+.cd-btn:hover { transform: scale(1.3); border-color: rgba(255,255,255,.5); }
+.cd-btn.on { border: 2px solid #fff; }
+
+/* EMPTY */
+#empty { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 10px; }
+#empty .big { font-size: 52px; }
+
+/* TOAST */
+#toast {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  background: #222; border: 1px solid var(--accent); color: var(--text);
+  padding: 8px 18px; border-radius: 20px; font-size: 12px;
+  opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 9999;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+
+/* STATUS BAR — copy/cut/paste progress */
+#statusbar {
+  position: fixed; left: 0; right: 0; bottom: 0; height: 28px;
+  background: var(--surface); border-top: 1px solid var(--border);
+  display: none; align-items: center; gap: 10px; padding: 0 12px;
+  font-size: 11.5px; color: var(--text-muted); z-index: 500;
+}
+#statusbar.show { display: flex; }
+#statusbar .sb-bar-track { width: 220px; height: 6px; background: var(--surface3); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+#statusbar .sb-bar-fill { height: 100%; width: 0%; background: var(--accent); transition: width .12s linear; }
+
+/* ── LIGHTBOX ─────────────────────────────────────── */
+#lightbox {
+  display: none;
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,.92);
+  flex-direction: column;
+}
+#lightbox.open { display: flex; }
+
+#lb-header {
+  height: 44px; background: #111; border-bottom: 1px solid #222;
+  display: flex; align-items: center; padding: 0 14px; gap: 10px; flex-shrink: 0;
+  position: relative; z-index: 10;
+}
+#lb-name { flex: 1; font-size: 13px; color: var(--text-muted); }
+#lb-zoom-info { font-size: 11px; color: var(--text-muted); min-width: 48px; text-align: center; }
+.lb-btn {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); border-radius: 4px; padding: 4px 10px;
+  cursor: pointer; font-size: 12px; transition: all .12s;
+  -webkit-app-region: no-drag; position: relative; z-index: 10;
+}
+.lb-btn:hover { border-color: var(--accent); color: var(--accent); }
+#lb-close {
+  background: none; border: none; color: var(--text-muted);
+  font-size: 20px; cursor: pointer; padding: 0 4px; line-height: 1;
+}
+#lb-close:hover { color: #fff; }
+
+#lb-canvas-wrap {
+  flex: 1; overflow: hidden; position: relative;
+  cursor: grab; -webkit-app-region: no-drag;
+  isolation: isolate;
+}
+#lb-canvas-wrap.grabbing { cursor: grabbing; }
+#lb-img {
+  position: absolute;
+  transform-origin: center center;
+  image-rendering: auto;
+  max-width: none;
+  pointer-events: none !important; /* critical: ảnh không nhận mouse event, click bg mới trigger */
+  user-select: none;
+  will-change: transform;
+}
+
+#lb-nav-left, #lb-nav-right {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  background: rgba(0,0,0,.7); border: 1px solid #666;
+  color: #fff; font-size: 24px; cursor: pointer;
+  width: 48px; height: 80px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 6px; transition: background .12s;
+  user-select: none; z-index: 200; pointer-events: all;
+  -webkit-app-region: no-drag;
+}
+#lb-nav-left  { left: 14px; }
+#lb-nav-right { right: 14px; }
+#lb-nav-left:hover, #lb-nav-right:hover { background: rgba(201,169,110,.4); border-color: var(--accent); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #1a1a1a; }
+::-webkit-scrollbar-thumb { background: #555; border-radius: 5px; border: 2px solid #1a1a1a; }
+::-webkit-scrollbar-thumb:hover { background: #888; }
+
+/* SYNC BAR */
+#sync-bar { display:none; align-items:center; gap:8px; background:#1a2a1a; border-bottom:1px solid #2a4a2a; padding:5px 12px; font-size:11px; color:#5a9a5a; flex-shrink:0; }
+#sync-bar.show { display:flex; }
+#sync-bar.conflict { background:#2a1a1a; border-color:#4a2a2a; color:var(--accent); }
+.sync-dot { width:7px; height:7px; border-radius:50%; background:#5a9a5a; animation:pulse 1.5s infinite; }
+#sync-bar.conflict .sync-dot { background:var(--accent); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* FILE IN MODAL */
+#filein-modal { display:none; position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.75); align-items:flex-start; justify-content:center; padding-top:40px; }
+#filein-modal.open { display:flex; }
+#filein-box { background:#1e1e1e; border:1px solid var(--border); border-radius:8px; width:580px; max-height:82vh; display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,.8); }
+#filein-box h3 { padding:13px 18px; border-bottom:1px solid var(--border); font-size:13px; color:var(--accent); margin:0; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+#filein-src { padding:5px 18px; font-size:10px; color:var(--text-muted); border-bottom:1px solid var(--border); flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#filein-body { overflow-y:auto; flex:1; padding:6px 0; }
+.fi-section { padding:6px 18px 2px; font-size:10px; color:var(--text-muted); text-transform:uppercase; letter-spacing:.5px; margin-top:4px; }
+.fi-row { padding:6px 18px 8px; border-bottom:1px solid #252525; }
+.fi-row:last-child { border-bottom:none; }
+.fi-label { display:flex; align-items:center; gap:6px; margin-bottom:4px; font-size:12px; font-weight:600; color:var(--text); }
+.fi-badge-req  { font-size:10px; background:#1a2a1a; color:#5a9a5a; padding:1px 5px; border-radius:3px; }
+.fi-badge-opt  { font-size:10px; background:#22223a; color:#8888cc; padding:1px 5px; border-radius:3px; }
+.fi-sub { padding-left:20px; }
+.fi-sub .fi-label { font-weight:normal; color:var(--text-muted); font-size:11px; }
+.fi-count { margin-left:auto; font-size:10px; color:var(--accent); }
+.fi-textarea { background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:4px; padding:5px 8px; font-size:11px; font-family:monospace; resize:vertical; min-height:46px; width:100%; outline:none; transition:border-color .12s; }
+.fi-textarea:focus { border-color:var(--accent); }
+.fi-textarea:disabled { opacity:.35; cursor:not-allowed; }
+#filein-progress { height:3px; background:var(--accent); width:0%; transition:width .3s; display:none; margin:0; border-radius:0; }
+#filein-footer { padding:10px 18px; display:flex; gap:8px; align-items:center; border-top:1px solid var(--border); flex-shrink:0; }
+#filein-log { flex:1; font-size:11px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* SHORTCUT MODAL */
+#shortcut-modal {
+  display: none; position: fixed; inset: 0; z-index: 2000;
+  background: rgba(0,0,0,.75); align-items: center; justify-content: center;
+}
+#shortcut-modal.open { display: flex; }
+#shortcut-box {
+  background: #1e1e1e; border: 1px solid var(--border); border-radius: 8px;
+  width: 500px; max-height: 78vh; display: flex; flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,.8);
+}
+#shortcut-box h3 {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  font-size: 14px; color: var(--accent); margin: 0;
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+#sc-list { overflow-y: auto; flex: 1; }
+.sc-row {
+  display: grid; grid-template-columns: 1fr 140px 36px;
+  align-items: center; gap: 10px;
+  padding: 7px 18px; border-bottom: 1px solid #252525;
+}
+.sc-row:hover { background: #242424; }
+.sc-label { font-size: 12px; color: var(--text); }
+.sc-key {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 4px 8px; font-size: 11px;
+  color: var(--accent); cursor: pointer; text-align: center;
+  transition: all .12s; font-family: monospace;
+}
+.sc-key:hover { border-color: var(--accent); }
+.sc-key.listening { border-color: #e74c3c; color: #e74c3c; }
+.sc-reset { background: none; border: 1px solid var(--border); color: var(--text-muted); border-radius: 3px; padding: 2px 5px; cursor: pointer; font-size: 10px; }
+.sc-reset:hover { border-color: #e74c3c; color: #e74c3c; }
+.sc-footer { padding: 12px 18px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border); flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- TITLEBAR -->
+<div id="titlebar">
+  <span class="app-title"><span class="accent">Photo Filter</span> — HYA Studio</span>
+  <div class="win-controls">
+    <button class="win-btn" onclick="window.api.winMinimize()">─</button>
+    <button class="win-btn" onclick="window.api.winMaximize()">□</button>
+    <button class="win-btn close" onclick="window.api.winClose()">✕</button>
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div id="toolbar">
+  <span class="tb-label">Tên:</span>
+  <input id="nameFilter" type="text" placeholder="mã1 mã2 ... (dấu cách)" />
+  <button class="act-btn" id="searchBtn" style="padding:4px 10px;font-size:12px;">🔍 Lọc</button>
+  <button class="clear-btn" id="clearNameBtn" title="Xóa bộ lọc tên">✕</button>
+
+  <div class="sep"></div>
+  <span class="tb-label">Sao:</span>
+  <button class="star-btn active" data-star="0">Tất cả</button>
+  <button class="star-btn" data-star="1">★</button>
+  <button class="star-btn" data-star="2">★★</button>
+  <button class="star-btn" data-star="3">★★★</button>
+  <button class="star-btn" data-star="4">★★★★</button>
+  <button class="star-btn" data-star="5">★★★★★</button>
+
+  <div class="sep"></div>
+  <span class="tb-label">Màu:</span>
+  <div class="color-filter-group">
+    <button class="cf-btn active" data-c="0" title="Tất cả" style="background:var(--surface3);border-color:var(--border)"></button>
+    <button class="cf-btn" data-c="6"  title="Đỏ (6)"         style="background:#e74c3c"></button>
+    <button class="cf-btn" data-c="7"  title="Vàng (7)"       style="background:#f1c40f"></button>
+    <button class="cf-btn" data-c="8"  title="Xanh lá (8)"    style="background:#2ecc71"></button>
+    <button class="cf-btn" data-c="9"  title="Xanh dương (9)" style="background:#3498db"></button>
+    <button class="cf-btn" data-c="10" title="Tím (0)"        style="background:#9b59b6"></button>
+    <button class="clear-btn" id="clearColorBtn" title="Xóa bộ lọc màu">✕ Xóa màu</button>
+  </div>
+</div>
+
+<!-- FOLDER BAR -->
+<div id="folderbar">
+  <button class="folder-btn" id="openFolderBtn">📂 Mở thư mục</button>
+  <span id="folderPath">Chưa chọn thư mục</span>
+  <button class="clear-btn" id="reloadMetaBtn" title="Đồng bộ metadata từ NAS" style="margin-left:auto;">↺ Đồng bộ</button>
+  <button class="clear-btn" id="fileInBtn" style="color:var(--accent);border-color:var(--accent);" title="Phân loại FILE IN">📁 FILE IN</button>
+  <button class="clear-btn" id="shortcutSettingsBtn" title="Cài đặt phím tắt">⌨ Phím tắt</button>
+</div>
+
+<!-- ACTION BAR -->
+<div id="actionbar">
+  <button class="act-btn" id="selectAllBtn">☑ Chọn tất cả</button>
+  <button class="act-btn" id="deselectBtn">☐ Bỏ chọn</button>
+  <button class="act-btn" id="clearAllMetaBtn" title="Xóa toàn bộ stars và màu của tất cả ảnh trong thư mục">🗑 Xóa đánh dấu</button>
+  <button class="act-btn" id="clearSelectedMetaBtn" title="Bỏ đánh dấu (sao + màu) của các ảnh đang chọn">↺ Bỏ đánh dấu</button>
+  <div class="sep"></div>
+  <button class="act-btn primary" id="copyBtn">📋 Copy</button>
+  <button class="act-btn" id="cutBtn">✂ Cut</button>
+  <button class="act-btn" id="pasteBtn">📌 Paste...</button>
+  <button class="act-btn" id="copyNamesBtn" title="Copy tên các ảnh đang chọn vào bộ nhớ đệm, cách nhau bằng dấu cách">🏷 Copy tên</button>
+  <div id="stats">
+    Tổng: <b id="totalCount">0</b>&nbsp;&nbsp;
+    Hiển thị: <b id="visibleCount">0</b>&nbsp;&nbsp;
+    Chọn: <b id="selectedCount">0</b>
+  </div>
+</div>
+
+<!-- GRID -->
+<div id="grid-wrapper">
+  <div id="grid"></div>
+  <div id="empty"><span class="big">🖼</span><p>Không tìm thấy ảnh</p></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- STATUS BAR (copy/cut/paste progress) -->
+<div id="statusbar">
+  <span id="sb-text">—</span>
+  <div class="sb-bar-track"><div class="sb-bar-fill" id="sb-bar-fill"></div></div>
+</div>
+
+<!-- SYNC BAR -->
+<div id="sync-bar">
+  <div class="sync-dot"></div>
+  <span id="sync-msg"></span>
+  <button class="clear-btn" id="sync-apply-btn" style="margin-left:4px;">✓ Áp dụng</button>
+  <button class="clear-btn" id="sync-dismiss-btn">✕</button>
+</div>
+
+<!-- FILE IN MODAL -->
+<div id="filein-modal">
+  <div id="filein-box">
+    <h3>📁 Phân loại FILE IN <span id="filein-close" style="cursor:pointer;color:var(--text-muted);font-size:16px;">✕</span></h3>
+    <div id="filein-src"></div>
+    <div id="filein-progress"></div>
+    <div id="filein-body"></div>
+    <div id="filein-footer">
+      <span id="filein-log"></span>
+      <select id="filein-mode" title="Chọn Copy hoặc Move file">
+        <option value="move">✂ Move</option>
+        <option value="copy">📋 Copy</option>
+      </select>
+      <button class="act-btn" id="filein-reset-btn">↺ Xóa mã</button>
+      <button class="act-btn primary" id="filein-run-btn">▶ Phân loại</button>
+    </div>
+  </div>
+</div>
+
+<!-- SHORTCUT SETTINGS MODAL -->
+<div id="shortcut-modal">
+  <div id="shortcut-box">
+    <h3>⌨ Cài đặt phím tắt <span id="sc-close" style="cursor:pointer;color:var(--text-muted);font-size:16px;">✕</span></h3>
+    <div id="sc-list"></div>
+    <div class="sc-footer">
+      <button class="act-btn" id="sc-reset-all">↺ Khôi phục mặc định</button>
+      <button class="act-btn primary" id="sc-save">✓ Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox">
+  <div id="lb-header">
+    <span id="lb-name"></span>
+    <div id="lb-stars" style="-webkit-app-region:no-drag;display:flex;gap:2px;margin:0 8px;">
+      <span class="lb-star" data-s="1" style="font-size:18px;cursor:pointer;color:#444;">★</span>
+      <span class="lb-star" data-s="2" style="font-size:18px;cursor:pointer;color:#444;">★</span>
+      <span class="lb-star" data-s="3" style="font-size:18px;cursor:pointer;color:#444;">★</span>
+      <span class="lb-star" data-s="4" style="font-size:18px;cursor:pointer;color:#444;">★</span>
+      <span class="lb-star" data-s="5" style="font-size:18px;cursor:pointer;color:#444;">★</span>
+    </div>
+    <div id="lb-colors" style="-webkit-app-region:no-drag;display:flex;gap:4px;align-items:center;margin:0 8px;">
+      <span class="lb-color-btn" data-c="6"  style="width:14px;height:14px;border-radius:50%;background:#e74c3c;cursor:pointer;display:inline-block;border:2px solid transparent;" title="Đỏ"></span>
+      <span class="lb-color-btn" data-c="7"  style="width:14px;height:14px;border-radius:50%;background:#f1c40f;cursor:pointer;display:inline-block;border:2px solid transparent;" title="Vàng"></span>
+      <span class="lb-color-btn" data-c="8"  style="width:14px;height:14px;border-radius:50%;background:#2ecc71;cursor:pointer;display:inline-block;border:2px solid transparent;" title="Xanh lá"></span>
+      <span class="lb-color-btn" data-c="9"  style="width:14px;height:14px;border-radius:50%;background:#3498db;cursor:pointer;display:inline-block;border:2px solid transparent;" title="Xanh dương"></span>
+      <span class="lb-color-btn" data-c="10" style="width:14px;height:14px;border-radius:50%;background:#9b59b6;cursor:pointer;display:inline-block;border:2px solid transparent;" title="Tím"></span>
+    </div>
+    <button class="lb-btn" id="lb-zoom-out">－</button>
+    <span id="lb-zoom-info">100%</span>
+    <button class="lb-btn" id="lb-zoom-in">＋</button>
+    <button class="lb-btn" id="lb-zoom-fit">Fit</button>
+    <button class="lb-btn" id="lb-zoom-100">100%</button>
+    <button id="lb-close">✕</button>
+  </div>
+  <div id="lb-canvas-wrap" style="position:relative;">
+    <img id="lb-img" src="" alt="" draggable="false" />
+  </div>
+  <div id="lb-nav-left">‹</div>
+  <div id="lb-nav-right">›</div>
+</div>
+<div class="lb-note-wrap">
+  <div class="lb-note-label">✏ Ghi chú (Ctrl+Enter để lưu)</div>
+  <textarea class="lb-note-textarea" id="lb-note-textarea" rows="2" placeholder="Nhập ghi chú cho ảnh này..."></textarea>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+const COLOR_CFG = {
+  0:  { hex: null },
+  6:  { hex: '#e74c3c', label: 'Đỏ' },
+  7:  { hex: '#f1c40f', label: 'Vàng' },
+  8:  { hex: '#2ecc71', label: 'Xanh lá' },
+  9:  { hex: '#3498db', label: 'Xanh dương' },
+  10: { hex: '#9b59b6', label: 'Tím' },
+};
+
+let allImages = [];
+let currentFolder = null;
+let selectedPaths = new Set();
+let noteMap = {}; // { [fullPath]: noteText }
+let cutPendingPaths = new Set();
+let filterStars = 0;
+let filterColor = 0;
+let filterNames = [];
+let lastClickIdx = null;
+
+// Lightbox state
+let lbImages = [];
+let lbIdx = 0;
+let lbScale = 1;
+let lbOffX = 0, lbOffY = 0;
+let lbDragging = false;
+let lbDragSX, lbDragSY, lbDragOX, lbDragOY;
+let lbNaturalW = 0, lbNaturalH = 0;
+let lbCurrentOrientation = 1;
+
+// ── EXIF ORIENTATION ─────────────────────────────────
+// Returns CSS transform string for EXIF orientation values 1-8
+function exifRotationCSS(orientation) {
+  const map = {
+    1: null,
+    2: 'scaleX(-1)',
+    3: 'rotate(180deg)',
+    4: 'scaleY(-1)',
+    5: 'rotate(90deg) scaleX(-1)',
+    6: 'rotate(90deg)',
+    7: 'rotate(-90deg) scaleX(-1)',
+    8: 'rotate(-90deg)',
+  };
+  const t = map[orientation] || null;
+  return t ? { transform: t } : null;
+}
+
+// ── FILTER ────────────────────────────────────────────
+function filtered() {
+  return allImages.filter(img => {
+    if (filterNames.length) {
+      const n = img.name.toLowerCase();
+      if (!filterNames.some(q => n.includes(q))) return false;
+    }
+    if (filterStars > 0 && img.stars !== filterStars) return false;
+    if (filterColor > 0 && img.color !== filterColor) return false;
+    return true;
+  });
+}
+
+// ── RENDER ────────────────────────────────────────────
+const RAW_EXTS_SET = new Set(['.cr2', '.nef', '.arw', '.dng', '.raf', '.orf', '.rw2', '.pef', '.srw', '.cr3']);
+
+// Debounce utility
+function debounce(fn, ms) {
+  let t; return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+}
+
+// Build one card DOM element
+function buildCard(img, idx) {
+  const isRaw = RAW_EXTS_SET.has(path_ext(img.name));
+  const isSel = selectedPaths.has(img.fullPath);
+  const isCut = cutPendingPaths.has(img.fullPath);
+
+  const card = document.createElement('div');
+  card.className = 'card' + (isSel ? ' selected' : '') + (isCut ? ' cut-pending' : '');
+  card.dataset.path = img.fullPath;
+  card.dataset.idx = idx;
+
+  let starsHtml = '';
+  for (let s = 1; s <= 5; s++)
+    starsHtml += `<span class="s-icon ${img.stars >= s ? 'on' : ''}" data-s="${s}">★</span>`;
+
+  let colorHtml = '';
+  for (const [c, cfg] of Object.entries(COLOR_CFG)) {
+    if (c == 0) continue;
+    colorHtml += `<span class="cd-btn ${img.color == c ? 'on' : ''}" style="background:${cfg.hex}" data-c="${c}" title="${cfg.label}"></span>`;
+  }
+  const colorDot = img.color > 0 ? `<div class="c-dot" style="background:${COLOR_CFG[img.color].hex}"></div>` : '';
+
+  card.innerHTML = `
+    <div class="card-img">
+      <img src="" alt="${img.name}" />
+      ${colorDot}
+    </div>
+    <div class="card-meta">
+      <div class="card-name" title="${img.name}">${img.name}</div>
+      <div class="star-row">${starsHtml}<span class="note-icon" title="Ghi chú">✏</span></div>
+      <div class="color-row">${colorHtml}</div>
+      <div class="note-preview" id="np-${img.fullPath.replace(/[^a-z0-9]/gi,'_')}">${(noteMap[img.fullPath]||'').slice(0,40)}</div>
+    </div>
+    <div class="note-input-wrap">
+      <textarea class="note-textarea" id="nt-${img.fullPath.replace(/[^a-z0-9]/gi,'_')}" rows="2" placeholder="Ghi chú...">${noteMap[img.fullPath]||''}</textarea>
+    </div>`;
+
+  const imgEl = card.querySelector('img');
+
+  // Load thumbnail — use scroll-based lazy loading via data-src
+  if (isRaw) {
+    imgEl.dataset.rawPath = img.fullPath;
+    imgEl.dataset.loaded = '0';
+  } else {
+    imgEl.src = 'file:///' + img.fullPath.replace(/\\/g, '/');
+    imgEl.dataset.loaded = '1';
+  }
+
+  // Card click — select only, NO full render
+  card.addEventListener('click', e => {
+    if (e.target.classList.contains('s-icon') || e.target.classList.contains('cd-btn')) return;
+    handleSelect(img.fullPath, idx, e);
+  });
+  card.addEventListener('dblclick', e => {
+    if (e.target.classList.contains('s-icon') || e.target.classList.contains('cd-btn')) return;
+    if (e.target.classList.contains('note-icon') || e.target.classList.contains('note-textarea')) return;
+    openLightbox(idx);
+  });
+
+  // Note icon toggle
+  const noteKey = img.fullPath.replace(/[^a-z0-9]/gi, '_');
+  const noteIcon = card.querySelector('.note-icon');
+  if (noteIcon) {
+    noteIcon.addEventListener('click', e => {
+      e.stopPropagation();
+      card.classList.toggle('note-open');
+      if (card.classList.contains('note-open')) {
+        const ta = document.getElementById('nt-' + noteKey);
+        if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+      }
+    });
+  }
+  const noteTa = document.getElementById('nt-' + noteKey);
+  if (noteTa) {
+    const saveNote = async () => {
+      const val = noteTa.value;
+      noteMap[img.fullPath] = val;
+      await window.api.saveNote({ imagePath: img.fullPath, note: val });
+      const preview = document.getElementById('np-' + noteKey);
+      if (preview) preview.textContent = val.slice(0, 40);
+    };
+    noteTa.addEventListener('blur', saveNote);
+    noteTa.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); saveNote(); card.classList.remove('note-open'); }
+      if (e.key === 'Escape') { card.classList.remove('note-open'); }
+      e.stopPropagation();
+    });
+    noteTa.addEventListener('click', e => e.stopPropagation());
+  }
+
+  // Stars — auto-hide if filter active
+  card.querySelectorAll('.s-icon').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const s = parseInt(el.dataset.s);
+      img.stars = img.stars === s ? 0 : s;
+      saveMeta(img);
+      card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i + 1));
+      if (filterStars > 0 && img.stars !== filterStars) {
+        card.style.display = 'none';
+        selectedPaths.delete(img.fullPath);
+        const vc = document.getElementById('visibleCount');
+        vc.textContent = Math.max(0, parseInt(vc.textContent) - 1);
+      }
+    });
+  });
+
+  // Color dots — auto-hide if filter active
+  card.querySelectorAll('.cd-btn').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const c = parseInt(el.dataset.c);
+      img.color = img.color === c ? 0 : c;
+      saveMeta(img);
+      card.querySelectorAll('.cd-btn').forEach(cd => cd.classList.toggle('on', parseInt(cd.dataset.c) === img.color));
+      let dot = card.querySelector('.c-dot');
+      if (img.color > 0) {
+        if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
+        dot.style.background = COLOR_CFG[img.color].hex;
+      } else { if (dot) dot.remove(); }
+      if (filterColor > 0 && img.color !== filterColor) {
+        card.style.display = 'none';
+        selectedPaths.delete(img.fullPath);
+        const vc = document.getElementById('visibleCount');
+        vc.textContent = Math.max(0, parseInt(vc.textContent) - 1);
+      }
+    });
+  });
+
+  return card;
+}
+
+function path_ext(name) {
+  const i = name.lastIndexOf('.');
+  return i >= 0 ? name.slice(i).toLowerCase() : '';
+}
+
+// Apply EXIF orientation using CSS image-rendering
+// Strategy: use object-fit + rotate on the img, container clips overflow
+// Apply orientation from RAW TIFF IFD0 tag 0x0112
+// Values: 1=normal, 3=180deg, 6=90CW, 8=90CCW
+function autoRotateIfLandscape(imgEl, orientation) {
+  const nW = imgEl.naturalWidth  || 1;
+  const nH = imgEl.naturalHeight || 1;
+  const con = imgEl.parentElement;
+  const cW  = con.offsetWidth  || 150;
+  const cH  = con.offsetHeight || 225;
+
+  if (orientation === 6 || orientation === 8) {
+    // 90° rotation: after rotate, visual W=nH, visual H=nW
+    const scale = Math.max(cW / nH, cH / nW);
+    const dW = nW * scale;
+    const dH = nH * scale;
+    const deg = orientation === 6 ? '90deg' : '-90deg';
+    imgEl.style.position  = 'absolute';
+    imgEl.style.top       = '50%';
+    imgEl.style.left      = '50%';
+    imgEl.style.width     = dW + 'px';
+    imgEl.style.height    = dH + 'px';
+    imgEl.style.objectFit = 'cover';
+    imgEl.style.transform = `translate(-50%,-50%) rotate(${deg})`;
+  } else if (orientation === 3) {
+    imgEl.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;transform:rotate(180deg);';
+  } else {
+    // orientation 1/2/4/không đọc được: hiển thị đúng như ảnh gốc, KHÔNG suy đoán xoay.
+    // (Trước đây có heuristic tự xoay 90° nếu ảnh "trông" ngang trong khung dọc —
+    // gây xoay SAI với các ảnh chụp ngang thật sự, đã bỏ.)
+    imgEl.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+  }
+}
+
+// ── SCROLL-BASED LAZY LOADER ──────────────────────────
+let lazyScrollTimer = null;
+let lazyActiveCount = 0;
+const LAZY_CONCURRENCY = 2; // NAS: 2 request song song để không nghẽn mạng
+let lazyQueue = [];
+
+function lazyProcessQueue() {
+  while (lazyActiveCount < LAZY_CONCURRENCY && lazyQueue.length > 0) {
+    const { imgEl, rawPath } = lazyQueue.shift();
+    if (!imgEl.isConnected) { lazyProcessQueue(); return; }
+    lazyActiveCount++;
+    window.api.getRawThumbnail(rawPath).then(result => {
+      lazyActiveCount--;
+      if (imgEl.isConnected) {
+        if (result && result.data) {
+          imgEl.src = result.data;
+          const _ori = result.orientation || 1;
+          imgEl.onload = () => {
+            requestAnimationFrame(() => autoRotateIfLandscape(imgEl, _ori));
+          };
+        } else {
+          const ext = rawPath.split('.').pop().toUpperCase();
+          imgEl.parentElement.innerHTML = `<div class="raw-placeholder"><span>📷</span><small>${ext}</small></div>`;
+        }
+      }
+      lazyProcessQueue();
+    }).catch(() => { lazyActiveCount--; lazyProcessQueue(); });
+  }
+}
+
+function lazyLoadVisible() {
+  const wrapper = document.getElementById('grid-wrapper');
+  const wRect = wrapper.getBoundingClientRect();
+  const imgs = Array.from(wrapper.querySelectorAll('img[data-raw-path][data-loaded="0"]'));
+  const VIEWPORT = 0;     // trong viewport: load ngay
+  const PRELOAD  = 1200;  // ngoài viewport 1200px: preload sẵn
+
+  const priority = [], preload = [];
+  imgs.forEach(imgEl => {
+    if (!imgEl.isConnected) return;
+    const r = imgEl.getBoundingClientRect();
+    // Trong viewport hoặc rất gần
+    if (r.bottom >= wRect.top - VIEWPORT && r.top <= wRect.bottom + VIEWPORT) {
+      imgEl.dataset.loaded = '1';
+      priority.push({ imgEl, rawPath: imgEl.dataset.rawPath });
+    } else if (r.bottom >= wRect.top - PRELOAD && r.top <= wRect.bottom + PRELOAD) {
+      imgEl.dataset.loaded = '1';
+      preload.push({ imgEl, rawPath: imgEl.dataset.rawPath });
+    }
+  });
+  // Ưu tiên: viewport trước, preload sau
+  lazyQueue.unshift(...priority);
+  lazyQueue.push(...preload);
+  lazyProcessQueue();
+}
+
+function setupLazyScroll() {
+  const wrapper = document.getElementById('grid-wrapper');
+  wrapper.addEventListener('scroll', () => {
+    clearTimeout(lazyScrollTimer);
+    lazyScrollTimer = setTimeout(lazyLoadVisible, 50);
+  }, { passive: true });
+}
+setupLazyScroll();
+
+let renderTimer = null;
+function render() {
+  // Debounce rapid calls (e.g. typing)
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(_doRender, 40);
+}
+
+function _doRender() {
+  const list = filtered();
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+
+  document.getElementById('totalCount').textContent = allImages.length;
+  document.getElementById('visibleCount').textContent = list.length;
+  document.getElementById('selectedCount').textContent = selectedPaths.size;
+
+  grid.innerHTML = '';
+  if (!list.length) {
+    empty.style.display = 'flex';
+    grid.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  grid.style.display = 'grid';
+
+  // Build all cards
+  const frag = document.createDocumentFragment();
+  list.forEach((img, idx) => frag.appendChild(buildCard(img, idx)));
+  grid.appendChild(frag);
+
+  // Trigger lazy load for visible cards immediately after render
+  requestAnimationFrame(() => {
+    requestAnimationFrame(lazyLoadVisible);
+  });
+}
+
+// legacy block removed
+
+async function saveMeta(img) {
+  await window.api.setMeta({ folderPath: currentFolder, filePath: img.fullPath, stars: img.stars, color: img.color });
+}
+
+// ── SELECTION ─────────────────────────────────────────
+function handleSelect(fp, idx, e) {
+  const list = filtered();
+  const prevSelected = new Set(selectedPaths);
+
+  if (e.shiftKey && lastClickIdx !== null) {
+    const lo = Math.min(lastClickIdx, idx), hi = Math.max(lastClickIdx, idx);
+    for (let i = lo; i <= hi; i++) selectedPaths.add(list[i].fullPath);
+  } else if (e.ctrlKey || e.metaKey) {
+    selectedPaths.has(fp) ? selectedPaths.delete(fp) : selectedPaths.add(fp);
+  } else {
+    selectedPaths.clear();
+    selectedPaths.add(fp);
+  }
+  lastClickIdx = idx;
+
+  // Update only changed cards' selected class — no full render
+  const allCards = document.querySelectorAll('.card');
+  allCards.forEach(card => {
+    const p = card.dataset.path;
+    const wasSel = prevSelected.has(p);
+    const isSel  = selectedPaths.has(p);
+    if (wasSel !== isSel) card.classList.toggle('selected', isSel);
+  });
+
+  // Update stats
+  document.getElementById('selectedCount').textContent = selectedPaths.size;
+}
+
+// ── STATUS BAR (copy/cut/paste progress) ──────────────
+const statusbarEl = document.getElementById('statusbar');
+const sbText = document.getElementById('sb-text');
+const sbBarFill = document.getElementById('sb-bar-fill');
+let sbHideTimer = null;
+function showStatus(text, pct) {
+  clearTimeout(sbHideTimer);
+  statusbarEl.classList.add('show');
+  sbText.textContent = text;
+  if (pct != null) sbBarFill.style.width = pct + '%';
+}
+function hideStatusDelayed(delay = 1200) {
+  clearTimeout(sbHideTimer);
+  sbHideTimer = setTimeout(() => statusbarEl.classList.remove('show'), delay);
+}
+if (window.api.onPasteProgress) {
+  window.api.onPasteProgress(({ done, total }) => {
+    const pct = total ? Math.round(done / total * 100) : 0;
+    showStatus(`Đang dán ${done}/${total} ảnh...`, pct);
+  });
+}
+
+// ── COPY / CUT / PASTE ────────────────────────────────
+async function doCopy() {
+  if (!selectedPaths.size) { toast('⚠ Chưa chọn ảnh nào'); return; }
+  const paths = [...selectedPaths];
+  await window.api.copyFiles(paths);
+  cutPendingPaths.clear();
+  render();
+  showStatus(`📋 Đã copy ${paths.length} ảnh vào clipboard`, 100);
+  hideStatusDelayed();
+}
+
+async function doCut() {
+  if (!selectedPaths.size) { toast('⚠ Chưa chọn ảnh nào'); return; }
+  const paths = [...selectedPaths];
+  await window.api.cutFiles(paths);
+  cutPendingPaths = new Set(paths);
+  render();
+  showStatus(`✂ Đã đánh dấu ${paths.length} ảnh để cut`, 100);
+  hideStatusDelayed();
+}
+
+async function doPaste() {
+  const cb = await window.api.getClipboard();
+  if (!cb.paths.length) { toast('⚠ Clipboard trống — hãy Copy hoặc Cut trước'); return; }
+
+  const dest = await window.api.pickDestFolder();
+  if (!dest) return;
+
+  showStatus(`Đang dán 0/${cb.paths.length} ảnh...`, 0);
+  const result = await window.api.pasteFiles(dest);
+  if (result.success) {
+    showStatus(`✅ Đã ${result.wasCut ? 'chuyển' : 'sao chép'} ${result.count} ảnh thành công`, 100);
+    hideStatusDelayed();
+    if (result.wasCut) {
+      // Remove cut images from current list
+      allImages = allImages.filter(img => !result.pastedPaths.includes(img.fullPath));
+      cutPendingPaths.clear();
+      selectedPaths.clear();
+      render();
+    }
+  } else {
+    showStatus(`❌ Lỗi: ${result.error}`, 0);
+    hideStatusDelayed(3000);
+  }
+}
+
+// ── LIGHTBOX ──────────────────────────────────────────
+const lbEl = document.getElementById('lightbox');
+const lbImg = document.getElementById('lb-img');
+const lbWrap = document.getElementById('lb-canvas-wrap');
+
+// Click vùng đen → đóng lightbox (giống Facebook)
+// Logic: mousedown trên background → mouseup trên background → không drag → đóng
+let _lbDownX = 0, _lbDownY = 0, _lbDownOnBg = false;
+lbWrap.addEventListener('mousedown', (e) => {
+  _lbDownX = e.clientX;
+  _lbDownY = e.clientY;
+  // Target phải là chính lb-canvas-wrap (background đen), không phải lb-img hay nav
+  _lbDownOnBg = (e.target === lbWrap);
+}, { capture: true });
+lbWrap.addEventListener('mouseup', (e) => {
+  if (!_lbDownOnBg) return;
+  if (e.target !== lbWrap) { _lbDownOnBg = false; return; }
+  const moved = Math.abs(e.clientX - _lbDownX) + Math.abs(e.clientY - _lbDownY);
+  if (moved < 6) closeLightbox(); // click tĩnh trên background → đóng
+  _lbDownOnBg = false;
+}, { capture: true });
+const lbNameEl = document.getElementById('lb-name');
+const lbZoomInfo = document.getElementById('lb-zoom-info');
+
+function openLightbox(idx) {
+  lbImages = filtered();
+  // idx passed from buildCard is index in filtered() at render time
+  // Clamp to valid range
+  lbIdx = Math.max(0, Math.min(idx, lbImages.length - 1));
+  lbEl.classList.add('open');
+  updateLbWrapSize();
+  loadLbImage();
+}
+
+function closeLightbox() {
+  lbEl.classList.remove('open');
+}
+
+function updateLbMeta() {
+  const img = lbImages[lbIdx];
+  if (!img) return;
+  // Stars
+  document.querySelectorAll('.lb-star').forEach((el, i) => {
+    el.style.color = img.stars >= i + 1 ? '#f39c12' : '#444';
+  });
+  // Colors
+  document.querySelectorAll('.lb-color-btn').forEach(el => {
+    el.style.borderColor = parseInt(el.dataset.c) === img.color ? '#fff' : 'transparent';
+    el.style.transform = parseInt(el.dataset.c) === img.color ? 'scale(1.3)' : 'scale(1)';
+  });
+}
+
+async function loadLbImage() {
+  const img = lbImages[lbIdx];
+  if (!img) return;
+  lbNameEl.textContent = `[${lbIdx + 1}/${lbImages.length}]  ${img.name}`;
+  updateLbMeta();
+  // Load note
+  const lbNoteTa = document.getElementById('lb-note-textarea');
+  if (lbNoteTa) lbNoteTa.value = noteMap[img.fullPath] || '';
+  lbImg.src = '';
+
+  const RAW_SET = new Set(['.cr2','.nef','.arw','.dng','.raf','.orf','.rw2','.pef','.srw','.cr3']);
+  const ext = img.name.split('.').pop().toLowerCase();
+  const isRaw = RAW_SET.has('.' + ext);
+
+  const onLoaded = () => {
+    lbNaturalW = lbImg.naturalWidth;
+    lbNaturalH = lbImg.naturalHeight;
+    lbFit();
+  };
+
+  lbImg.onload = onLoaded;
+
+  if (isRaw) {
+    // Bước 1: hiện thumbnail 800px từ cache ngay lập tức (không chờ)
+    const cached = await window.api.getRawThumbnail(img.fullPath);
+    if (cached && cached.data) {
+      lbCurrentOrientation = cached.orientation || 1;
+      lbImg.src = cached.data;
+      lbImg.onload = () => {
+        lbNaturalW = lbImg.naturalWidth;
+        lbNaturalH = lbImg.naturalHeight;
+        if ([6,8,5,7].includes(lbCurrentOrientation)) [lbNaturalW, lbNaturalH] = [lbNaturalH, lbNaturalW];
+        lbFit();
+      };
+    }
+    // Bước 2: load HQ 2500px ngầm, swap khi xong
+    if (window.api.getRawHQ) {
+      window.api.getRawHQ(img.fullPath).then(hq => {
+        if (!hq || !hq.data) return;
+        if (lbImages[lbIdx]?.fullPath !== img.fullPath) return; // đã chuyển ảnh khác
+        lbCurrentOrientation = hq.orientation || 1;
+        lbImg.src = hq.data;
+        lbImg.onload = () => {
+          lbNaturalW = lbImg.naturalWidth;
+          lbNaturalH = lbImg.naturalHeight;
+          if ([6,8,5,7].includes(lbCurrentOrientation)) [lbNaturalW, lbNaturalH] = [lbNaturalH, lbNaturalW];
+          lbFit();
+        };
+      });
+    }
+  } else {
+    lbCurrentOrientation = 1;
+    lbImg.src = 'file:///' + img.fullPath.replace(/\\/g, '/');
+  }
+}
+
+function lbFit() {
+  const scaleX = (lbWrapW - 40) / lbNaturalW;
+  const scaleY = (lbWrapH - 40) / lbNaturalH;
+  lbScale = Math.min(scaleX, scaleY, 1);
+  lbOffX = 0; lbOffY = 0;
+  lbApplyTransform();
+}
+
+function lbCenter() {
+  lbOffX = 0; lbOffY = 0;
+}
+
+// Cache wrap size — đọc 1 lần khi mở lightbox, update khi resize window
+let lbWrapW = 0, lbWrapH = 0;
+function updateLbWrapSize() {
+  lbWrapW = lbWrap.clientWidth;
+  lbWrapH = lbWrap.clientHeight;
+  lbWrapRect = null; // invalidate cache, refresh lần sau khi zoom
+}
+window.addEventListener('resize', updateLbWrapSize);
+
+const rotMap = { 3: 'rotate(180deg)', 6: 'rotate(90deg)', 8: 'rotate(-90deg)' };
+
+function lbApplyTransform() {
+  // Apply trực tiếp — không wrap rAF (caller đã xử lý rAF)
+  const cx = lbWrapW / 2 + lbOffX;
+  const cy = lbWrapH / 2 + lbOffY;
+  const rotCSS = rotMap[lbCurrentOrientation] || '';
+  const needSwap = [6, 8, 5, 7].includes(lbCurrentOrientation);
+  const dispW = needSwap ? lbNaturalH : lbNaturalW;
+  const dispH = needSwap ? lbNaturalW : lbNaturalH;
+  lbImg.style.cssText = `position:absolute;will-change:transform;width:${dispW}px;height:${dispH}px;left:${cx}px;top:${cy}px;transform-origin:center center;transform:translate(-50%,-50%) scale(${lbScale}) ${rotCSS};pointer-events:none;user-select:none;`;
+  lbZoomInfo.textContent = Math.round(lbScale * 100) + '%';
+}
+
+// Cache rect — update khi mở lightbox và khi resize
+let lbWrapRect = null;
+function refreshLbRect() { lbWrapRect = lbWrap.getBoundingClientRect(); }
+
+function lbZoom(delta, clientX, clientY) {
+  // Dùng cached rect — không gọi getBoundingClientRect trong hot path
+  if (!lbWrapRect) refreshLbRect();
+  const wCX = lbWrapW / 2;
+  const wCY = lbWrapH / 2;
+  const mouseX = clientX !== undefined ? clientX - lbWrapRect.left : wCX;
+  const mouseY = clientY !== undefined ? clientY - lbWrapRect.top  : wCY;
+
+  const dx = mouseX - (wCX + lbOffX);
+  const dy = mouseY - (wCY + lbOffY);
+
+  const oldScale = lbScale;
+  lbScale = Math.max(0.05, Math.min(10, lbScale * delta));
+  const ratio = lbScale / oldScale;
+
+  lbOffX += dx - dx * ratio;
+  lbOffY += dy - dy * ratio;
+  lbApplyTransform();
+}
+
+// Scroll zoom
+// Wheel zoom — 60fps mượt: 1 rAF, tích lũy delta giữa các frame
+let wheelRAF = null;
+let wheelAccY = 0, wheelLastX = 0, wheelLastY = 0;
+lbWrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  wheelAccY += e.deltaY;
+  wheelLastX = e.clientX;
+  wheelLastY = e.clientY;
+  if (!wheelRAF) {
+    wheelRAF = requestAnimationFrame(() => {
+      // Factor nhỏ hơn = mượt hơn, không nhảy bậc
+      const steps = Math.abs(wheelAccY) / 100;
+      const base  = wheelAccY < 0 ? 1.06 : 1 / 1.06;
+      const factor = Math.pow(base, Math.max(0.5, Math.min(steps, 3)));
+      lbZoom(factor, wheelLastX, wheelLastY);
+      wheelAccY = 0;
+      wheelRAF  = null;
+    });
+  }
+}, { passive: false });
+
+// Drag pan
+lbWrap.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  lbDragging = true;
+  lbDragSX = e.clientX; lbDragSY = e.clientY;
+  lbDragOX = lbOffX;    lbDragOY = lbOffY;
+  lbWrap.classList.add('grabbing');
+});
+let dragRAF = null;
+window.addEventListener('mousemove', e => {
+  if (!lbDragging) return;
+  const newX = lbDragOX + (e.clientX - lbDragSX);
+  const newY = lbDragOY + (e.clientY - lbDragSY);
+  lbOffX = newX; lbOffY = newY;
+  if (!dragRAF) {
+    dragRAF = requestAnimationFrame(() => {
+      lbApplyTransform();
+      dragRAF = null;
+    });
+  }
+});
+window.addEventListener('mouseup', () => {
+  lbDragging = false;
+  lbWrap.classList.remove('grabbing');
+});
+
+// Nav buttons
+document.getElementById('lb-nav-left').addEventListener('click', () => {
+  if (lbIdx > 0) { lbIdx--; loadLbImage(); }
+});
+document.getElementById('lb-nav-right').addEventListener('click', () => {
+  if (lbIdx < lbImages.length - 1) { lbIdx++; loadLbImage(); }
+});
+
+document.getElementById('lb-close').addEventListener('click', closeLightbox);
+
+// Note in lightbox
+const lbNoteTa = document.getElementById('lb-note-textarea');
+async function saveLbNote() {
+  const img = lbImages[lbIdx];
+  if (!img || !lbNoteTa) return;
+  const val = lbNoteTa.value;
+  noteMap[img.fullPath] = val;
+  await window.api.saveNote({ imagePath: img.fullPath, note: val });
+  // Update card preview if visible
+  const noteKey = img.fullPath.replace(/[^a-z0-9]/gi, '_');
+  const preview = document.getElementById('np-' + noteKey);
+  if (preview) preview.textContent = val.slice(0, 40);
+}
+if (lbNoteTa) {
+  lbNoteTa.addEventListener('blur', saveLbNote);
+  lbNoteTa.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); saveLbNote(); }
+    e.stopPropagation(); // không trigger lightbox keyboard
+  });
+}
+document.getElementById('lb-zoom-in').addEventListener('click', () => lbZoom(1.25));
+document.getElementById('lb-zoom-out').addEventListener('click', () => lbZoom(0.8));
+document.getElementById('lb-zoom-fit').addEventListener('click', lbFit);
+document.getElementById('lb-zoom-100').addEventListener('click', () => {
+  lbScale = 1;
+  lbCenter();
+  lbApplyTransform();
+});
+
+// Lightbox star click
+document.querySelectorAll('.lb-star').forEach(el => {
+  el.addEventListener('click', () => {
+    const img = lbImages[lbIdx];
+    if (!img) return;
+    const s = parseInt(el.dataset.s);
+    img.stars = img.stars === s ? 0 : s;
+    saveMeta(img);
+    updateLbMeta();
+    // Sync card in grid
+    const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
+    if (card) {
+      card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
+      if (filterStars > 0 && img.stars !== filterStars) card.style.display = 'none';
+    }
+  });
+});
+
+// Lightbox color click
+document.querySelectorAll('.lb-color-btn').forEach(el => {
+  el.addEventListener('click', () => {
+    const img = lbImages[lbIdx];
+    if (!img) return;
+    const c = parseInt(el.dataset.c);
+    img.color = img.color === c ? 0 : c;
+    saveMeta(img);
+    updateLbMeta();
+    // Sync card in grid
+    const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
+    if (card) {
+      card.querySelectorAll('.cd-btn').forEach(cd => cd.classList.toggle('on', parseInt(cd.dataset.c) === img.color));
+      let dot = card.querySelector('.c-dot');
+      if (img.color > 0) {
+        if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
+        dot.style.background = COLOR_CFG[img.color].hex;
+      } else { if (dot) dot.remove(); }
+      if (filterColor > 0 && img.color !== filterColor) card.style.display = 'none';
+    }
+  });
+});
+
+// ── KEYBOARD ──────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (listeningAction) return; // shortcut modal is listening
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (document.getElementById('filein-modal').classList.contains('open')) return; // đang nhập mã FILE IN
+
+  // Lightbox keys
+  if (lbEl.classList.contains('open')) {
+    if (matchShortcut('closeLb', e) || e.key === 'Escape') { closeLightbox(); return; }
+    if ((matchShortcut('prevImg', e) || e.key === 'ArrowLeft') && lbIdx > 0) { lbIdx--; loadLbImage(); return; }
+    if ((matchShortcut('nextImg', e) || e.key === 'ArrowRight') && lbIdx < lbImages.length - 1) { lbIdx++; loadLbImage(); return; }
+    if (e.key === '+' || e.key === '=') { lbZoom(1.2); return; }
+    if (e.key === '-') { lbZoom(0.8); return; }
+    // Stars in lightbox: 1-5
+    if ('12345'.includes(e.key)) {
+      const img = lbImages[lbIdx];
+      if (img) {
+        const s = parseInt(e.key);
+        img.stars = img.stars === s ? 0 : s;
+        saveMeta(img);
+        updateLbMeta();
+        const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
+        if (card) {
+          card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
+          if (filterStars > 0 && img.stars !== filterStars) card.style.display = 'none';
+        }
+      }
+      return;
+    }
+    // Colors in lightbox: 6-9, 0
+    const lbColorMap = {'6':6,'7':7,'8':8,'9':9,'0':10};
+    if (lbColorMap[e.key] !== undefined) {
+      const img = lbImages[lbIdx];
+      if (img) {
+        const c = lbColorMap[e.key];
+        img.color = img.color === c ? 0 : c;
+        saveMeta(img);
+        updateLbMeta();
+        const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
+        if (card) {
+          card.querySelectorAll('.cd-btn').forEach(cd => cd.classList.toggle('on', parseInt(cd.dataset.c) === img.color));
+          let dot = card.querySelector('.c-dot');
+          if (img.color > 0) {
+            if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
+            dot.style.background = COLOR_CFG[img.color].hex;
+          } else { if (dot) dot.remove(); }
+          if (filterColor > 0 && img.color !== filterColor) card.style.display = 'none';
+        }
+      }
+      return;
+    }
+    return;
+  }
+
+  // Stars — update in-place + auto-hide if filter active
+  const starKeys = ['star1','star2','star3','star4','star5'];
+  const matchedStar = starKeys.findIndex(a => matchShortcut(a, e));
+  if (matchedStar >= 0 && selectedPaths.size) {
+    const s = matchedStar + 1;
+    let hiddenCount = 0;
+    [...selectedPaths].forEach(fp => {
+      const img = allImages.find(i => i.fullPath === fp);
+      if (!img) return;
+      img.stars = img.stars === s ? 0 : s;
+      saveMeta(img);
+      const card = document.querySelector(`.card[data-path="${CSS.escape(fp)}"]`);
+      if (card) {
+        card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
+        if (filterStars > 0 && img.stars !== filterStars) {
+          card.style.display = 'none'; hiddenCount++;
+        }
+      }
+    });
+    if (hiddenCount > 0) {
+      const cur = parseInt(document.getElementById('visibleCount').textContent);
+      document.getElementById('visibleCount').textContent = cur - hiddenCount;
+    }
+    // Also update lightbox star display if open
+    if (document.getElementById('lightbox').classList.contains('open')) updateLbMeta();
+    return;
+  }
+
+  // Colors — update in-place + auto-hide if filter active
+  const colorActions = ['color6','color7','color8','color9','color0'];
+  const colorVals    = [6, 7, 8, 9, 10];
+  const matchedColor = colorActions.findIndex(a => matchShortcut(a, e));
+  if (matchedColor >= 0 && selectedPaths.size) {
+    const c = colorVals[matchedColor];
+    let hiddenCount = 0;
+    [...selectedPaths].forEach(fp => {
+      const img = allImages.find(i => i.fullPath === fp);
+      if (!img) return;
+      img.color = img.color === c ? 0 : c;
+      saveMeta(img);
+      const card = document.querySelector(`.card[data-path="${CSS.escape(fp)}"]`);
+      if (card) {
+        card.querySelectorAll('.cd-btn').forEach(cd => cd.classList.toggle('on', parseInt(cd.dataset.c) === img.color));
+        let dot = card.querySelector('.c-dot');
+        if (img.color > 0) {
+          if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
+          dot.style.background = COLOR_CFG[img.color].hex;
+        } else { if (dot) dot.remove(); }
+        if (filterColor > 0 && img.color !== filterColor) {
+          card.style.display = 'none'; hiddenCount++;
+        }
+      }
+    });
+    if (hiddenCount > 0) {
+      const cur = parseInt(document.getElementById('visibleCount').textContent);
+      document.getElementById('visibleCount').textContent = cur - hiddenCount;
+    }
+    if (document.getElementById('lightbox').classList.contains('open')) updateLbMeta();
+    return;
+  }
+
+  if (matchShortcut('selectAll', e)) { e.preventDefault(); filtered().forEach(i => selectedPaths.add(i.fullPath)); render(); return; }
+  if (matchShortcut('copy',  e)) { doCopy(); return; }
+  if (matchShortcut('cut',   e)) { doCut();  return; }
+  if (matchShortcut('paste', e)) { doPaste(); return; }
+  if (matchShortcut('deselect', e)) { selectedPaths.clear(); cutPendingPaths.clear(); render(); return; }
+  if (matchShortcut('openFolder', e)) { document.getElementById('openFolderBtn').click(); return; }
+
+  // Enter key → open lightbox for selected card
+  if (e.key === 'Enter' && selectedPaths.size === 1) {
+    const list = filtered();
+    const curPath = [...selectedPaths][0];
+    const idx = list.findIndex(i => i.fullPath === curPath);
+    if (idx >= 0) { openLightbox(idx); return; }
+  }
+
+  // Arrow key navigation in grid
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const list = filtered();
+    if (!list.length) return;
+    // Find current selected index
+    let curIdx = -1;
+    if (selectedPaths.size === 1) {
+      const curPath = [...selectedPaths][0];
+      curIdx = list.findIndex(i => i.fullPath === curPath);
+    }
+    let newIdx = curIdx;
+    if (e.key === 'ArrowLeft')  newIdx = Math.max(0, curIdx - 1);
+    if (e.key === 'ArrowRight') newIdx = Math.min(list.length - 1, curIdx + 1);
+    if (newIdx < 0) newIdx = 0;
+    selectedPaths.clear();
+    selectedPaths.add(list[newIdx].fullPath);
+    lastClickIdx = newIdx;
+    // Update DOM
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+    const newCard = document.querySelector(`.card[data-path="${CSS.escape(list[newIdx].fullPath)}"]`);
+    if (newCard) {
+      newCard.classList.add('selected');
+      newCard.scrollIntoView({ block: 'nearest' });
+    }
+    document.getElementById('selectedCount').textContent = 1;
+    return;
+  }
+});
+
+// ── TOOLBAR EVENTS ────────────────────────────────────
+function applyNameFilter() {
+  const v = document.getElementById('nameFilter').value.trim().toLowerCase();
+  filterNames = v ? v.split(/\s+/).filter(Boolean) : [];
+  render();
+}
+
+document.getElementById('nameFilter').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyNameFilter();
+});
+document.getElementById('searchBtn').addEventListener('click', applyNameFilter);
+document.getElementById('clearNameBtn').addEventListener('click', () => {
+  document.getElementById('nameFilter').value = '';
+  filterNames = [];
+  render();
+  toast('🔍 Đã xóa bộ lọc tên');
+});
+
+document.querySelectorAll('.star-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    filterStars = parseInt(btn.dataset.star);
+    document.querySelectorAll('.star-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  });
+});
+
+document.querySelectorAll('.cf-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    filterColor = parseInt(btn.dataset.c);
+    document.querySelectorAll('.cf-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  });
+});
+
+// Clear color filter button
+document.getElementById('clearColorBtn').addEventListener('click', () => {
+  filterColor = 0;
+  document.querySelectorAll('.cf-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.cf-btn[data-c="0"]').classList.add('active');
+  render();
+  toast('🎨 Đã xóa bộ lọc màu');
+});
+
+document.getElementById('openFolderBtn').addEventListener('click', async () => {
+  const folder = await window.api.pickFolder();
+  if (!folder) return;
+  currentFolder = folder;
+  document.getElementById('folderPath').textContent = folder;
+  allImages = await window.api.getImages(folder);
+  selectedPaths.clear();
+  cutPendingPaths.clear();
+  // Load notes cho tất cả ảnh trong thư mục
+  noteMap = {};
+  const imagePaths = allImages.map(i => i.fullPath);
+  if (window.api.getNotesBulk) {
+    const notes = await window.api.getNotesBulk(imagePaths);
+    Object.assign(noteMap, notes);
+  }
+  render();
+  toast(`📂 Đã mở: ${folder.split(/[\\/]/).pop()} (${allImages.length} ảnh)`);
+});
+
+document.getElementById('selectAllBtn').addEventListener('click', () => {
+  filtered().forEach(i => selectedPaths.add(i.fullPath));
+  render();
+});
+document.getElementById('deselectBtn').addEventListener('click', () => {
+  selectedPaths.clear();
+  render();
+});
+document.getElementById('clearAllMetaBtn').addEventListener('click', async () => {
+  if (!currentFolder || !allImages.length) { toast('⚠ Chưa mở thư mục'); return; }
+  const confirmed = confirm(`Xóa toàn bộ stars và màu của ${allImages.length} ảnh trong thư mục này?`);
+  if (!confirmed) return;
+  for (const img of allImages) {
+    img.stars = 0;
+    img.color = 0;
+    await window.api.setMeta({ folderPath: currentFolder, filePath: img.fullPath, stars: 0, color: 0 });
+  }
+  toast('✓ Đã xóa toàn bộ đánh dấu');
+  render();
+});
+document.getElementById('copyBtn').addEventListener('click', doCopy);
+document.getElementById('cutBtn').addEventListener('click', doCut);
+document.getElementById('pasteBtn').addEventListener('click', doPaste);
+
+// Bỏ đánh dấu (sao + màu) của các ảnh đang chọn — không đụng đến ảnh khác
+document.getElementById('clearSelectedMetaBtn').addEventListener('click', async () => {
+  if (!selectedPaths.size) { toast('⚠ Chưa chọn ảnh nào'); return; }
+  const targets = allImages.filter(i => selectedPaths.has(i.fullPath));
+  for (const img of targets) {
+    img.stars = 0;
+    img.color = 0;
+    await window.api.setMeta({ folderPath: currentFolder, filePath: img.fullPath, stars: 0, color: 0 });
+  }
+  toast(`✓ Đã bỏ đánh dấu ${targets.length} ảnh`);
+  render();
+});
+
+// Copy tên các ảnh đang chọn (không đuôi file), cách nhau bằng dấu cách, vào clipboard hệ thống
+document.getElementById('copyNamesBtn').addEventListener('click', async () => {
+  if (!selectedPaths.size) { toast('⚠ Chưa chọn ảnh nào'); return; }
+  const list = filtered().filter(i => selectedPaths.has(i.fullPath));
+  const names = list.map(i => {
+    const dot = i.name.lastIndexOf('.');
+    return dot > 0 ? i.name.slice(0, dot) : i.name;
+  });
+  const text = names.join(' ');
+  const ok = await window.api.copyText(text);
+  toast(ok ? `📋 Đã copy ${names.length} tên file` : '❌ Copy thất bại');
+});
+
+// ── KEYBOARD SHORTCUTS SYSTEM ────────────────────────
+const DEFAULT_SHORTCUTS = {
+  copy:       { label: 'Copy ảnh',           keys: ['ctrl+c'] },
+  cut:        { label: 'Cut ảnh',            keys: ['ctrl+x'] },
+  paste:      { label: 'Paste ảnh',          keys: ['ctrl+v'] },
+  selectAll:  { label: 'Chọn tất cả',        keys: ['ctrl+a'] },
+  deselect:   { label: 'Bỏ chọn',           keys: ['escape'] },
+  openFolder: { label: 'Mở thư mục',         keys: ['ctrl+o'] },
+  search:     { label: 'Lọc theo tên',       keys: ['enter'] },
+  star1:      { label: 'Gán 1 sao',          keys: ['1'] },
+  star2:      { label: 'Gán 2 sao',          keys: ['2'] },
+  star3:      { label: 'Gán 3 sao',          keys: ['3'] },
+  star4:      { label: 'Gán 4 sao',          keys: ['4'] },
+  star5:      { label: 'Gán 5 sao',          keys: ['5'] },
+  color6:     { label: 'Màu Đỏ',            keys: ['6'] },
+  color7:     { label: 'Màu Vàng',           keys: ['7'] },
+  color8:     { label: 'Màu Xanh lá',        keys: ['8'] },
+  color9:     { label: 'Màu Xanh dương',     keys: ['9'] },
+  color0:     { label: 'Màu Tím',            keys: ['0'] },
+  prevImg:    { label: 'Ảnh trước (lightbox)', keys: ['arrowleft'] },
+  nextImg:    { label: 'Ảnh sau (lightbox)',  keys: ['arrowright'] },
+  closeLb:    { label: 'Đóng xem ảnh',       keys: ['escape'] },
+};
+
+let userShortcuts = JSON.parse(localStorage.getItem('photo-filter-shortcuts') || 'null') || JSON.parse(JSON.stringify(DEFAULT_SHORTCUTS));
+
+function saveShortcuts() {
+  localStorage.setItem('photo-filter-shortcuts', JSON.stringify(userShortcuts));
+}
+
+function keyEventToString(e) {
+  const parts = [];
+  if (e.ctrlKey || e.metaKey) parts.push('ctrl');
+  if (e.shiftKey) parts.push('shift');
+  if (e.altKey) parts.push('alt');
+  const k = e.key.toLowerCase();
+  if (!['control','shift','alt','meta'].includes(k)) parts.push(k);
+  return parts.join('+');
+}
+
+function matchShortcut(action, e) {
+  const combo = keyEventToString(e);
+  return (userShortcuts[action]?.keys || []).includes(combo);
+}
+
+// ── SHORTCUT SETTINGS UI ──────────────────────────────
+let listeningAction = null;
+let listeningEl = null;
+
+function openShortcutModal() {
+  const modal = document.getElementById('shortcut-modal');
+  const list  = document.getElementById('sc-list');
+  list.innerHTML = '';
+  for (const [action, def] of Object.entries(userShortcuts)) {
+    const row = document.createElement('div');
+    row.className = 'sc-row';
+    const keyStr = def.keys.join(', ') || '(chưa đặt)';
+    row.innerHTML = `
+      <span class="sc-label">${def.label}</span>
+      <span class="sc-key" data-action="${action}">${keyStr}</span>
+      <button class="sc-reset" data-action="${action}" title="Đặt lại mặc định">↺</button>`;
+    list.appendChild(row);
+  }
+  modal.classList.add('open');
+
+  list.querySelectorAll('.sc-key').forEach(el => {
+    el.addEventListener('click', () => {
+      if (listeningEl) { listeningEl.classList.remove('listening'); listeningEl.textContent = userShortcuts[listeningAction].keys.join(', ') || '(chưa đặt)'; }
+      listeningAction = el.dataset.action;
+      listeningEl = el;
+      el.classList.add('listening');
+      el.textContent = 'Nhấn phím...';
+    });
+  });
+  list.querySelectorAll('.sc-reset').forEach(el => {
+    el.addEventListener('click', () => {
+      const a = el.dataset.action;
+      userShortcuts[a].keys = [...(DEFAULT_SHORTCUTS[a]?.keys || [])];
+      openShortcutModal();
+    });
+  });
+}
+
+document.addEventListener('keydown', e => {
+  if (listeningAction) {
+    e.preventDefault(); e.stopPropagation();
+    const combo = keyEventToString(e);
+    if (combo === 'escape') {
+      listeningEl.classList.remove('listening');
+      listeningEl.textContent = userShortcuts[listeningAction].keys.join(', ') || '(chưa đặt)';
+      listeningAction = null; listeningEl = null;
+      return;
+    }
+    userShortcuts[listeningAction].keys = [combo];
+    listeningEl.textContent = combo;
+    listeningEl.classList.remove('listening');
+    listeningAction = null; listeningEl = null;
+    return;
+  }
+}, true);
+
+document.getElementById('shortcutSettingsBtn').addEventListener('click', openShortcutModal);
+document.getElementById('sc-close').addEventListener('click', () => {
+  document.getElementById('shortcut-modal').classList.remove('open');
+  listeningAction = null; if (listeningEl) listeningEl.classList.remove('listening');
+});
+document.getElementById('sc-save').addEventListener('click', () => {
+  saveShortcuts();
+  document.getElementById('shortcut-modal').classList.remove('open');
+  toast('✅ Đã lưu phím tắt');
+});
+document.getElementById('sc-reset-all').addEventListener('click', () => {
+  userShortcuts = JSON.parse(JSON.stringify(DEFAULT_SHORTCUTS));
+  openShortcutModal();
+});
+
+// ── SYNC ─────────────────────────────────────────────
+let pendingSyncMeta = null;
+
+function applyExternalMeta(meta) {
+  let changed = 0;
+  for (const img of allImages) {
+    const m = meta[img.fullPath];
+    if (!m) continue;
+    if (m.stars !== img.stars || m.color !== img.color) {
+      img.stars = m.stars || 0; img.color = m.color || 0; changed++;
+      const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
+      if (card) {
+        card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
+        card.querySelectorAll('.cd-btn').forEach(cd => cd.classList.toggle('on', parseInt(cd.dataset.c) === img.color));
+        let dot = card.querySelector('.c-dot');
+        if (img.color > 0) {
+          if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
+          dot.style.background = COLOR_CFG[img.color].hex;
+        } else { if (dot) dot.remove(); }
+      }
+    }
+  }
+  return changed;
+}
+
+function showSyncBar(msg, isConflict = false) {
+  const bar = document.getElementById('sync-bar');
+  document.getElementById('sync-msg').textContent = msg;
+  bar.className = 'show' + (isConflict ? ' conflict' : '');
+  clearTimeout(showSyncBar._t);
+  if (!isConflict) showSyncBar._t = setTimeout(() => bar.classList.remove('show'), 4000);
+}
+
+document.getElementById('sync-apply-btn').addEventListener('click', () => {
+  if (!pendingSyncMeta) return;
+  const n = applyExternalMeta(pendingSyncMeta);
+  pendingSyncMeta = null;
+  showSyncBar(`✅ Đã đồng bộ ${n} ảnh`);
+});
+document.getElementById('sync-dismiss-btn').addEventListener('click', () => {
+  document.getElementById('sync-bar').classList.remove('show');
+  pendingSyncMeta = null;
+});
+document.getElementById('reloadMetaBtn').addEventListener('click', async () => {
+  if (!currentFolder) { toast('⚠ Chưa mở thư mục'); return; }
+  const meta = await window.api.reloadMeta(currentFolder);
+  const n = applyExternalMeta(meta);
+  toast(n > 0 ? `↺ Đồng bộ xong — ${n} ảnh có thay đổi` : '↺ Không có thay đổi mới');
+});
+window.api.onMetaUpdated(meta => {
+  if (!currentFolder || !allImages.length) return;
+  let hasChange = allImages.some(img => { const m = meta[img.fullPath]; return m && (m.stars !== img.stars || m.color !== img.color); });
+  if (!hasChange) return;
+  pendingSyncMeta = meta;
+  showSyncBar('📡 Máy khác vừa cập nhật — nhấn Áp dụng để đồng bộ', true);
+});
+
+// ── FILE IN ───────────────────────────────────────────
+// Cấu trúc cố định:
+// FILE IN/
+//   60x90/                 ← mặc định
+//   20x30/                 ← mặc định
+//   15x21/                 ← tùy chọn
+//   Album/                 ← tùy chọn
+//   Set treo tuong/        ← tùy chọn (nếu tick → tự tạo cả 13x18 + 20x25)
+//     13x18/
+//     20x25/
+
+let fileInSourceDir = null;
+let fileInLastMode = 'move'; // ghi nhớ lựa chọn Copy/Move trong phiên làm việc
+
+const FI_STRUCTURE = [
+  { key: '60x90', label: '60x90', required: true,  parent: null },
+  { key: '20x30', label: '20x30', required: true,  parent: null },
+  { key: '15x21', label: '15x21', required: false, parent: null },
+  { key: 'Album', label: 'Album', required: false, parent: null },
+  // Set treo tuong: tick 1 lần → tạo cả 2 sub + nhập mã riêng cho từng sub
+  { key: 'stt_13x18', label: '13x18', required: false, parent: 'Set treo tuong', groupKey: 'stt' },
+  { key: 'stt_20x25', label: '20x25', required: false, parent: 'Set treo tuong', groupKey: 'stt' },
+];
+
+function parseCodes(text) {
+  // Tách bằng dấu cách, xuống dòng, dấu phẩy, chấm phẩy
+  return text.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+}
+
+function renderFileIn() {
+  const body = document.getElementById('filein-body');
+  body.innerHTML = '';
+
+  // Nhóm: Mặc định
+  const secDefault = document.createElement('div');
+  secDefault.className = 'fi-section'; secDefault.textContent = 'Mặc định';
+  body.appendChild(secDefault);
+
+  // Nhóm: Tùy chọn
+  const secOpt = document.createElement('div');
+  secOpt.className = 'fi-section'; secOpt.textContent = 'Tùy chọn';
+
+  let sttAdded = false;
+
+  FI_STRUCTURE.forEach(item => {
+    // Thêm header "Tùy chọn" trước item optional đầu tiên
+    if (!item.required && !item.groupKey && !secOpt.parentNode) body.appendChild(secOpt);
+    if (item.groupKey === 'stt' && !sttAdded) {
+      // Thêm section opt nếu chưa
+      if (!secOpt.parentNode) body.appendChild(secOpt);
+      sttAdded = true;
+      // Row checkbox cho cả nhóm Set treo tuong
+      const grpRow = document.createElement('div');
+      grpRow.className = 'fi-row';
+      grpRow.innerHTML = `
+        <div class="fi-label">
+          <input type="checkbox" id="ficheck-stt" style="cursor:pointer;" />
+          📁 Set treo tuong
+          <span class="fi-badge-opt">Tùy chọn</span>
+        </div>`;
+      body.appendChild(grpRow);
+
+      // Sub rows: 13x18 và 20x25
+      ['stt_13x18','stt_20x25'].forEach(subKey => {
+        const sub = FI_STRUCTURE.find(f => f.key === subKey);
+        const subRow = document.createElement('div');
+        subRow.className = 'fi-row fi-sub';
+        subRow.innerHTML = `
+          <div class="fi-label">
+            <span style="color:var(--text-muted);">↳ ${sub.label}</span>
+            <span class="fi-count" id="ficount-${subKey}"></span>
+          </div>
+          <textarea class="fi-textarea" id="fitxt-${subKey}" disabled
+            placeholder="Mã ảnh cho ${sub.label} (cách nhau bằng dấu cách hoặc dấu phẩy)"></textarea>`;
+        body.appendChild(subRow);
+      });
+
+      // Toggle khi tick/bỏ checkbox nhóm
+      document.getElementById('ficheck-stt').addEventListener('change', function() {
+        ['stt_13x18','stt_20x25'].forEach(k => {
+          const ta = document.getElementById('fitxt-' + k);
+          ta.disabled = !this.checked;
+          if (!this.checked) { ta.value = ''; document.getElementById('ficount-' + k).textContent = ''; }
+        });
+      });
+      return; // đã xử lý cả nhóm, bỏ qua item lần lặp này
+    }
+    if (item.groupKey) return; // sub item đã render ở trên
+
+    const row = document.createElement('div');
+    row.className = 'fi-row';
+    const badge = item.required
+      ? '<span class="fi-badge-req">Mặc định</span>'
+      : `<input type="checkbox" id="ficheck-${item.key}" style="cursor:pointer;margin-right:4px;" /><span class="fi-badge-opt">Tùy chọn</span>`;
+
+    row.innerHTML = `
+      <div class="fi-label">
+        ${!item.required ? `<input type="checkbox" id="ficheck-${item.key}" style="cursor:pointer;" />` : ''}
+        📁 ${item.label}
+        ${item.required ? '<span class="fi-badge-req">Mặc định</span>' : '<span class="fi-badge-opt">Tùy chọn</span>'}
+        <span class="fi-count" id="ficount-${item.key}"></span>
+      </div>
+      <textarea class="fi-textarea" id="fitxt-${item.key}"
+        ${!item.required ? 'disabled' : ''}
+        placeholder="Mã ảnh cho ${item.label} (dấu cách hoặc dấu phẩy)"></textarea>`;
+    body.appendChild(row);
+
+    if (!item.required) {
+      const chk = document.getElementById('ficheck-' + item.key);
+      const ta  = document.getElementById('fitxt-' + item.key);
+      chk.addEventListener('change', function() {
+        ta.disabled = !this.checked;
+        if (!this.checked) { ta.value = ''; document.getElementById('ficount-' + item.key).textContent = ''; }
+      });
+    }
+    const ta = document.getElementById('fitxt-' + item.key);
+    ta.addEventListener('input', () => {
+      const n = parseCodes(ta.value).length;
+      document.getElementById('ficount-' + item.key).textContent = n > 0 ? n + ' mã' : '';
+    });
+  });
+}
+
+function openFileInModal() {
+  if (!currentFolder) { toast('⚠ Hãy mở thư mục ảnh trước'); return; }
+  fileInSourceDir = currentFolder;
+  document.getElementById('filein-src').textContent = '📂 ' + currentFolder;
+  document.getElementById('filein-log').textContent = '';
+  document.getElementById('filein-progress').style.display = 'none';
+  document.getElementById('filein-modal').classList.add('open');
+  renderFileIn();
+  document.getElementById('filein-mode').value = fileInLastMode;
+}
+
+async function runFileIn() {
+  const jobs = [];
+  let total = 0;
+  for (const item of FI_STRUCTURE) {
+    let sttChecked = false;
+    if (item.groupKey && item.groupKey === 'stt') {
+      // check nếu nhóm stt được tick
+      const chk = document.getElementById('ficheck-stt');
+      if (!chk || !chk.checked) continue;
+      sttChecked = true;
+    }
+    const ta = document.getElementById('fitxt-' + item.key);
+    if (!ta || ta.disabled) continue;
+    const codes = parseCodes(ta.value);
+    // Set treo tường: luôn tạo cả 2 thư mục con (13x18 + 20x25) dù không nhập mã
+    if (!codes.length && !sttChecked) continue;
+    jobs.push({ label: item.label, parentFolder: item.parent || null, codes });
+    total += codes.length;
+  }
+  // Luôn tạo 60x90 và 20x30 dù không có mã (để đảm bảo thư mục tồn tại)
+  if (!jobs.length) { toast('⚠ Chưa nhập mã ảnh nào'); return; }
+
+  const btn = document.getElementById('filein-run-btn');
+  btn.disabled = true; btn.textContent = '⏳ Đang xử lý...';
+  const prog = document.getElementById('filein-progress');
+  prog.style.display = 'block'; prog.style.width = '10%';
+  const log = document.getElementById('filein-log');
+  log.textContent = `Đang phân loại ${total} mã...`;
+
+  const mode = document.getElementById('filein-mode').value; // 'move' | 'copy'
+  const result = await window.api.runFileIn({ sourceFolder: fileInSourceDir, jobs, mode });
+
+  prog.style.width = '100%';
+  btn.disabled = false; btn.textContent = '▶ Phân loại';
+
+  const verb = mode === 'copy' ? 'copy' : 'move';
+  if (result.success) {
+    log.style.color = result.notFound > 0 ? 'var(--accent)' : '#5a9a5a';
+    log.textContent = `✅ Đã ${verb} ${result.moved} file${result.notFound > 0 ? ` — ⚠ ${result.notFound} mã không tìm thấy` : ''}`;
+    if (result.notFound > 0) {
+      toast(`⚠ Không tìm thấy: ${result.missingCodes.slice(0,6).join(', ')}${result.missingCodes.length > 6 ? '...' : ''}`);
+    } else {
+      toast(`✅ Phân loại xong — đã ${verb} ${result.moved} file`);
+    }
+    setTimeout(() => { prog.style.display = 'none'; }, 2000);
+  } else {
+    log.style.color = '#e74c3c';
+    log.textContent = '❌ ' + result.error;
+    prog.style.display = 'none';
+    toast('❌ ' + result.error);
+  }
+}
+
+document.getElementById('fileInBtn').addEventListener('click', openFileInModal);
+document.getElementById('filein-close').addEventListener('click', () => document.getElementById('filein-modal').classList.remove('open'));
+document.getElementById('filein-reset-btn').addEventListener('click', renderFileIn);
+document.getElementById('filein-run-btn').addEventListener('click', runFileIn);
+document.getElementById('filein-mode').addEventListener('change', function() { fileInLastMode = this.value; });
+
+// ── TOAST ─────────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+</script>
+</body>
+</html>
