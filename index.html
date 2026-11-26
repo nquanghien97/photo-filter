@@ -65,6 +65,17 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
   transition: border-color .15s;
 }
 #nameFilter:focus { border-color: var(--accent); }
+#extensionFilter {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+}
+#extensionFilter:focus { border-color: var(--accent); }
 .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
 
 /* STAR FILTER BUTTONS */
@@ -179,6 +190,7 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
 #grid-wrapper { flex: 1; overflow-y: auto; padding: 12px; }
 #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; contain: layout style; }
 #grid-wrapper { overflow-anchor: none; }
+#grid .virtual-spacer { grid-column: 1 / -1; width: 100%; pointer-events: none; }
 
 /* CARD */
 .card {
@@ -189,6 +201,8 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
   cursor: pointer;
   transition: border-color .12s;
   position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 300px;
 }
 .card:hover { border-color: var(--border); }
 .card:hover .card-img img { transform: scale(1.03); }
@@ -196,7 +210,6 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
 .card.cut-pending { opacity: .4; }
 
 .card-img { position: relative; aspect-ratio: 2/3; background: #111; overflow: hidden; contain: layout paint; }
-.card { will-change: transform; }
 .card-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-img .raw-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--text-muted); font-size: 11px; }
 .card-img .raw-placeholder span { font-size: 30px; }
@@ -212,9 +225,10 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
 .s-icon:hover { color: #f39c12; transform: scale(1.2); }
 .color-row { display: flex; gap: 3px; }
 /* NOTE */
-.note-preview { font-size: 9px; color: #b8975a; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; max-width: 100%; }
-.note-preview:empty { display: none; }
-.note-input-wrap { padding: 0 6px 5px; display: none; }
+.note-preview { height: 11px; font-size: 9px; color: #b8975a; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; max-width: 100%; }
+.note-preview:empty { visibility: hidden; }
+.note-input-wrap { position: absolute; top: 100%; left: -2px; right: -2px; padding: 5px 6px; display: none; background: var(--surface); border: 1px solid var(--accent); border-radius: 0 0 6px 6px; box-shadow: 0 8px 16px rgba(0,0,0,.45); z-index: 30; }
+.card.note-open { overflow: visible; z-index: 20; }
 .card.note-open .note-input-wrap { display: block; }
 .note-textarea { width: 100%; background: #1a1a1a; border: 1px solid var(--accent); color: var(--text); border-radius: 3px; padding: 3px 5px; font-size: 10px; font-family: inherit; resize: none; outline: none; min-height: 40px; }
 .note-icon { color: #b8975a; font-size: 10px; cursor: pointer; margin-left: 2px; flex-shrink: 0; }
@@ -404,6 +418,12 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', syste
   <button class="clear-btn" id="clearNameBtn" title="Xóa bộ lọc tên">✕</button>
 
   <div class="sep"></div>
+  <label class="tb-label" for="extensionFilter">Đuôi:</label>
+  <select id="extensionFilter" title="Lọc theo đuôi file">
+    <option value="">Tất cả</option>
+  </select>
+
+  <div class="sep"></div>
   <span class="tb-label">Sao:</span>
   <button class="star-btn active" data-star="0">Tất cả</button>
   <button class="star-btn" data-star="1">★</button>
@@ -561,6 +581,7 @@ let cutPendingPaths = new Set();
 let filterStars = 0;
 let filterColor = 0;
 let filterNames = [];
+let filterExtension = '';
 let lastClickIdx = null;
 
 // Lightbox state
@@ -591,12 +612,30 @@ function exifRotationCSS(orientation) {
 }
 
 // ── FILTER ────────────────────────────────────────────
+function updateExtensionOptions() {
+  const select = document.getElementById('extensionFilter');
+  const extensions = [...new Set(allImages.map(img => path_ext(img.name)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  const previous = filterExtension;
+
+  select.replaceChildren(new Option('Tất cả', ''));
+  extensions.forEach(ext => select.add(new Option(ext, ext)));
+
+  if (extensions.includes(previous)) {
+    select.value = previous;
+  } else {
+    filterExtension = '';
+    select.value = '';
+  }
+}
+
 function filtered() {
   return allImages.filter(img => {
     if (filterNames.length) {
       const n = img.name.toLowerCase();
       if (!filterNames.some(q => n.includes(q))) return false;
     }
+    if (filterExtension && path_ext(img.name) !== filterExtension) return false;
     if (filterStars > 0 && img.stars !== filterStars) return false;
     if (filterColor > 0 && img.color !== filterColor) return false;
     return true;
@@ -650,13 +689,13 @@ function buildCard(img, idx) {
 
   const imgEl = card.querySelector('img');
 
-  // Load thumbnail — use scroll-based lazy loading via data-src
+  // Defer loading until the card approaches the viewport.
   if (isRaw) {
     imgEl.dataset.rawPath = img.fullPath;
     imgEl.dataset.loaded = '0';
   } else {
-    imgEl.src = 'file:///' + img.fullPath.replace(/\\/g, '/');
-    imgEl.dataset.loaded = '1';
+    imgEl.dataset.src = 'file:///' + img.fullPath.replace(/\\/g, '/');
+    imgEl.dataset.loaded = '0';
   }
 
   // Card click — select only, NO full render
@@ -710,10 +749,8 @@ function buildCard(img, idx) {
       saveMeta(img);
       card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i + 1));
       if (filterStars > 0 && img.stars !== filterStars) {
-        card.style.display = 'none';
         selectedPaths.delete(img.fullPath);
-        const vc = document.getElementById('visibleCount');
-        vc.textContent = Math.max(0, parseInt(vc.textContent) - 1);
+        render();
       }
     });
   });
@@ -732,10 +769,8 @@ function buildCard(img, idx) {
         dot.style.background = COLOR_CFG[img.color].hex;
       } else { if (dot) dot.remove(); }
       if (filterColor > 0 && img.color !== filterColor) {
-        card.style.display = 'none';
         selectedPaths.delete(img.fullPath);
-        const vc = document.getElementById('visibleCount');
-        vc.textContent = Math.max(0, parseInt(vc.textContent) - 1);
+        render();
       }
     });
   });
@@ -782,11 +817,11 @@ function autoRotateIfLandscape(imgEl, orientation) {
   }
 }
 
-// ── SCROLL-BASED LAZY LOADER ──────────────────────────
-let lazyScrollTimer = null;
+// ── INTERSECTION-BASED IMAGE LOADER ───────────────────
 let lazyActiveCount = 0;
 const LAZY_CONCURRENCY = 2; // NAS: 2 request song song để không nghẽn mạng
 let lazyQueue = [];
+let imageLoadObserver = null;
 
 function lazyProcessQueue() {
   while (lazyActiveCount < LAZY_CONCURRENCY && lazyQueue.length > 0) {
@@ -814,40 +849,38 @@ function lazyProcessQueue() {
 
 function lazyLoadVisible() {
   const wrapper = document.getElementById('grid-wrapper');
-  const wRect = wrapper.getBoundingClientRect();
-  const imgs = Array.from(wrapper.querySelectorAll('img[data-raw-path][data-loaded="0"]'));
-  const VIEWPORT = 0;     // trong viewport: load ngay
-  const PRELOAD  = 1200;  // ngoài viewport 1200px: preload sẵn
-
-  const priority = [], preload = [];
-  imgs.forEach(imgEl => {
-    if (!imgEl.isConnected) return;
-    const r = imgEl.getBoundingClientRect();
-    // Trong viewport hoặc rất gần
-    if (r.bottom >= wRect.top - VIEWPORT && r.top <= wRect.bottom + VIEWPORT) {
-      imgEl.dataset.loaded = '1';
-      priority.push({ imgEl, rawPath: imgEl.dataset.rawPath });
-    } else if (r.bottom >= wRect.top - PRELOAD && r.top <= wRect.bottom + PRELOAD) {
-      imgEl.dataset.loaded = '1';
-      preload.push({ imgEl, rawPath: imgEl.dataset.rawPath });
-    }
-  });
-  // Ưu tiên: viewport trước, preload sau
-  lazyQueue.unshift(...priority);
-  lazyQueue.push(...preload);
-  lazyProcessQueue();
+  if (!('IntersectionObserver' in window)) return;
+  if (!imageLoadObserver) {
+    imageLoadObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const imgEl = entry.target;
+        if (!entry.isIntersecting || imgEl.dataset.loaded !== '0') return;
+        imgEl.dataset.loaded = '1';
+        imageLoadObserver.unobserve(imgEl);
+        if (imgEl.dataset.rawPath) {
+          lazyQueue.push({ imgEl, rawPath: imgEl.dataset.rawPath });
+        } else if (imgEl.dataset.src) {
+          imgEl.src = imgEl.dataset.src;
+          delete imgEl.dataset.src;
+        }
+      });
+      lazyProcessQueue();
+    }, { root: wrapper, rootMargin: '1200px 0px', threshold: 0 });
+  }
+  wrapper.querySelectorAll('img[data-loaded="0"]').forEach(imgEl => imageLoadObserver.observe(imgEl));
 }
-
-function setupLazyScroll() {
-  const wrapper = document.getElementById('grid-wrapper');
-  wrapper.addEventListener('scroll', () => {
-    clearTimeout(lazyScrollTimer);
-    lazyScrollTimer = setTimeout(lazyLoadVisible, 50);
-  }, { passive: true });
-}
-setupLazyScroll();
 
 let renderTimer = null;
+let virtualList = [];
+let virtualRowHeight = 0;
+let virtualColumnCount = 0;
+let virtualListVersion = 0;
+let lastVirtualWindowKey = '';
+let renderedCards = new Map();
+let virtualResizeObserver = null;
+let virtualScrollFrame = 0;
+const VIRTUAL_OVERSCAN_ROWS = 3;
+
 function render() {
   // Debounce rapid calls (e.g. typing)
   clearTimeout(renderTimer);
@@ -855,33 +888,124 @@ function render() {
 }
 
 function _doRender() {
-  const list = filtered();
+  virtualList = filtered();
+  virtualListVersion++;
+  renderedCards.clear();
+  lastVirtualWindowKey = '';
+  lastClickIdx = null;
+  if (imageLoadObserver) imageLoadObserver.disconnect();
   const grid = document.getElementById('grid');
   const empty = document.getElementById('empty');
 
   document.getElementById('totalCount').textContent = allImages.length;
-  document.getElementById('visibleCount').textContent = list.length;
+  document.getElementById('visibleCount').textContent = virtualList.length;
   document.getElementById('selectedCount').textContent = selectedPaths.size;
 
-  grid.innerHTML = '';
-  if (!list.length) {
+  if (!virtualList.length) {
+    grid.replaceChildren();
     empty.style.display = 'flex';
     grid.style.display = 'none';
     return;
   }
   empty.style.display = 'none';
   grid.style.display = 'grid';
-
-  // Build all cards
-  const frag = document.createDocumentFragment();
-  list.forEach((img, idx) => frag.appendChild(buildCard(img, idx)));
-  grid.appendChild(frag);
-
-  // Trigger lazy load for visible cards immediately after render
-  requestAnimationFrame(() => {
-    requestAnimationFrame(lazyLoadVisible);
-  });
+  renderVirtualWindow();
 }
+
+function renderVirtualWindow() {
+  const wrapper = document.getElementById('grid-wrapper');
+  const grid = document.getElementById('grid');
+  if (!virtualList.length || grid.style.display === 'none') return;
+
+  const columns = getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length || 1;
+  const gap = parseFloat(getComputedStyle(grid).rowGap) || 8;
+  if (columns !== virtualColumnCount) {
+    virtualColumnCount = columns;
+    virtualRowHeight = 0;
+    renderedCards.clear();
+    lastVirtualWindowKey = '';
+  }
+
+  const firstTrackWidth = (grid.clientWidth - gap * (columns - 1)) / columns;
+  const rowHeight = virtualRowHeight || (firstTrackWidth * 1.5 + 72);
+  const stride = rowHeight + gap;
+  const totalRows = Math.ceil(virtualList.length / columns);
+  const maxScrollTop = Math.max(0, totalRows * stride - gap + 24 - wrapper.clientHeight);
+  if (wrapper.scrollTop > maxScrollTop) wrapper.scrollTop = maxScrollTop;
+  const scrollTop = Math.max(0, wrapper.scrollTop - 12);
+  const startRow = Math.min(totalRows - 1,
+    Math.max(0, Math.floor(scrollTop / stride) - VIRTUAL_OVERSCAN_ROWS));
+  const endRow = Math.max(startRow + 1, Math.min(totalRows,
+    Math.ceil((scrollTop + wrapper.clientHeight) / stride) + VIRTUAL_OVERSCAN_ROWS));
+  const startIndex = startRow * columns;
+  const endIndex = Math.min(virtualList.length, endRow * columns);
+  const key = `${virtualListVersion}:${columns}:${startRow}:${endRow}`;
+  if (key === lastVirtualWindowKey) return;
+  lastVirtualWindowKey = key;
+
+  for (const [idx, card] of renderedCards) {
+    if (idx < startIndex || idx >= endIndex) {
+      if (card.contains(document.activeElement)) document.activeElement.blur();
+      card.remove();
+      renderedCards.delete(idx);
+    }
+  }
+
+  const fragment = document.createDocumentFragment();
+  if (startRow > 0) {
+    const top = document.createElement('div');
+    top.className = 'virtual-spacer';
+    top.style.height = `${Math.max(0, startRow * stride - gap)}px`;
+    fragment.appendChild(top);
+  }
+  for (let idx = startIndex; idx < endIndex; idx++) {
+    let card = renderedCards.get(idx);
+    if (!card) {
+      card = buildCard(virtualList[idx], idx);
+      renderedCards.set(idx, card);
+    }
+    card.style.height = virtualRowHeight ? `${virtualRowHeight}px` : '';
+    fragment.appendChild(card);
+  }
+  const remainingRows = totalRows - endRow;
+  if (remainingRows > 0) {
+    const bottom = document.createElement('div');
+    bottom.className = 'virtual-spacer';
+    bottom.style.height = `${Math.max(0, remainingRows * stride - gap)}px`;
+    fragment.appendChild(bottom);
+  }
+
+  if (imageLoadObserver) imageLoadObserver.disconnect();
+  grid.replaceChildren(fragment);
+
+  if (!virtualRowHeight) {
+    const cards = grid.querySelectorAll('.card');
+    virtualRowHeight = Math.max(...Array.from(cards, card => card.getBoundingClientRect().height));
+    lastVirtualWindowKey = '';
+    renderVirtualWindow();
+    return;
+  }
+  requestAnimationFrame(lazyLoadVisible);
+}
+
+function setupVirtualScroll() {
+  const wrapper = document.getElementById('grid-wrapper');
+  wrapper.addEventListener('scroll', () => {
+    if (virtualScrollFrame) return;
+    virtualScrollFrame = requestAnimationFrame(() => {
+      virtualScrollFrame = 0;
+      renderVirtualWindow();
+    });
+  }, { passive: true });
+
+  virtualResizeObserver = new ResizeObserver(() => {
+    virtualColumnCount = 0;
+    lastVirtualWindowKey = '';
+    renderVirtualWindow();
+  });
+  virtualResizeObserver.observe(wrapper);
+}
+setupVirtualScroll();
 
 // legacy block removed
 
@@ -891,8 +1015,7 @@ async function saveMeta(img) {
 
 // ── SELECTION ─────────────────────────────────────────
 function handleSelect(fp, idx, e) {
-  const list = filtered();
-  const prevSelected = new Set(selectedPaths);
+  const list = virtualList;
 
   if (e.shiftKey && lastClickIdx !== null) {
     const lo = Math.min(lastClickIdx, idx), hi = Math.max(lastClickIdx, idx);
@@ -905,14 +1028,8 @@ function handleSelect(fp, idx, e) {
   }
   lastClickIdx = idx;
 
-  // Update only changed cards' selected class — no full render
-  const allCards = document.querySelectorAll('.card');
-  allCards.forEach(card => {
-    const p = card.dataset.path;
-    const wasSel = prevSelected.has(p);
-    const isSel  = selectedPaths.has(p);
-    if (wasSel !== isSel) card.classList.toggle('selected', isSel);
-  });
+  document.querySelectorAll('.card').forEach(card =>
+    card.classList.toggle('selected', selectedPaths.has(card.dataset.path)));
 
   // Update stats
   document.getElementById('selectedCount').textContent = selectedPaths.size;
@@ -946,7 +1063,7 @@ async function doCopy() {
   const paths = [...selectedPaths];
   await window.api.copyFiles(paths);
   cutPendingPaths.clear();
-  render();
+  document.querySelectorAll('.card.cut-pending').forEach(card => card.classList.remove('cut-pending'));
   showStatus(`📋 Đã copy ${paths.length} ảnh vào clipboard`, 100);
   hideStatusDelayed();
 }
@@ -956,7 +1073,7 @@ async function doCut() {
   const paths = [...selectedPaths];
   await window.api.cutFiles(paths);
   cutPendingPaths = new Set(paths);
-  render();
+  document.querySelectorAll('.card').forEach(card => card.classList.toggle('cut-pending', cutPendingPaths.has(card.dataset.path)));
   showStatus(`✂ Đã đánh dấu ${paths.length} ảnh để cut`, 100);
   hideStatusDelayed();
 }
@@ -975,10 +1092,30 @@ async function doPaste() {
     hideStatusDelayed();
     if (result.wasCut) {
       // Remove cut images from current list
-      allImages = allImages.filter(img => !result.pastedPaths.includes(img.fullPath));
+      const movedPaths = new Set(result.pastedPaths);
+      allImages = allImages.filter(img => !movedPaths.has(img.fullPath));
+      updateExtensionOptions();
       cutPendingPaths.clear();
       selectedPaths.clear();
-      render();
+      virtualList = filtered();
+      virtualListVersion++;
+      renderedCards.clear();
+      lastVirtualWindowKey = '';
+      document.getElementById('totalCount').textContent = allImages.length;
+      document.getElementById('visibleCount').textContent = virtualList.length;
+      document.getElementById('selectedCount').textContent = '0';
+      const empty = document.getElementById('empty');
+      const grid = document.getElementById('grid');
+      if (!virtualList.length) {
+        if (imageLoadObserver) imageLoadObserver.disconnect();
+        empty.style.display = 'flex';
+        grid.style.display = 'none';
+        grid.replaceChildren();
+      } else {
+        empty.style.display = 'none';
+        grid.style.display = 'grid';
+        renderVirtualWindow();
+      }
     }
   } else {
     showStatus(`❌ Lỗi: ${result.error}`, 0);
@@ -1253,7 +1390,7 @@ document.querySelectorAll('.lb-star').forEach(el => {
     const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
     if (card) {
       card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
-      if (filterStars > 0 && img.stars !== filterStars) card.style.display = 'none';
+      if (filterStars > 0 && img.stars !== filterStars) render();
     }
   });
 });
@@ -1276,7 +1413,7 @@ document.querySelectorAll('.lb-color-btn').forEach(el => {
         if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
         dot.style.background = COLOR_CFG[img.color].hex;
       } else { if (dot) dot.remove(); }
-      if (filterColor > 0 && img.color !== filterColor) card.style.display = 'none';
+      if (filterColor > 0 && img.color !== filterColor) render();
     }
   });
 });
@@ -1305,7 +1442,7 @@ document.addEventListener('keydown', e => {
         const card = document.querySelector(`.card[data-path="${CSS.escape(img.fullPath)}"]`);
         if (card) {
           card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
-          if (filterStars > 0 && img.stars !== filterStars) card.style.display = 'none';
+          if (filterStars > 0 && img.stars !== filterStars) render();
         }
       }
       return;
@@ -1327,7 +1464,7 @@ document.addEventListener('keydown', e => {
             if (!dot) { dot = document.createElement('div'); dot.className = 'c-dot'; card.querySelector('.card-img').appendChild(dot); }
             dot.style.background = COLOR_CFG[img.color].hex;
           } else { if (dot) dot.remove(); }
-          if (filterColor > 0 && img.color !== filterColor) card.style.display = 'none';
+          if (filterColor > 0 && img.color !== filterColor) render();
         }
       }
       return;
@@ -1350,13 +1487,12 @@ document.addEventListener('keydown', e => {
       if (card) {
         card.querySelectorAll('.s-icon').forEach((si, i) => si.classList.toggle('on', img.stars >= i+1));
         if (filterStars > 0 && img.stars !== filterStars) {
-          card.style.display = 'none'; hiddenCount++;
+          hiddenCount++;
         }
       }
     });
     if (hiddenCount > 0) {
-      const cur = parseInt(document.getElementById('visibleCount').textContent);
-      document.getElementById('visibleCount').textContent = cur - hiddenCount;
+      render();
     }
     // Also update lightbox star display if open
     if (document.getElementById('lightbox').classList.contains('open')) updateLbMeta();
@@ -1384,13 +1520,12 @@ document.addEventListener('keydown', e => {
           dot.style.background = COLOR_CFG[img.color].hex;
         } else { if (dot) dot.remove(); }
         if (filterColor > 0 && img.color !== filterColor) {
-          card.style.display = 'none'; hiddenCount++;
+          hiddenCount++;
         }
       }
     });
     if (hiddenCount > 0) {
-      const cur = parseInt(document.getElementById('visibleCount').textContent);
-      document.getElementById('visibleCount').textContent = cur - hiddenCount;
+      render();
     }
     if (document.getElementById('lightbox').classList.contains('open')) updateLbMeta();
     return;
@@ -1430,12 +1565,13 @@ document.addEventListener('keydown', e => {
     selectedPaths.add(list[newIdx].fullPath);
     lastClickIdx = newIdx;
     // Update DOM
-    document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
-    const newCard = document.querySelector(`.card[data-path="${CSS.escape(list[newIdx].fullPath)}"]`);
-    if (newCard) {
-      newCard.classList.add('selected');
-      newCard.scrollIntoView({ block: 'nearest' });
-    }
+    document.querySelectorAll('.card').forEach(card =>
+      card.classList.toggle('selected', selectedPaths.has(card.dataset.path)));
+    const wrapper = document.getElementById('grid-wrapper');
+    const row = Math.floor(newIdx / Math.max(1, virtualColumnCount));
+    wrapper.scrollTop = Math.max(0, row * (virtualRowHeight + 8) - wrapper.clientHeight / 2);
+    lastVirtualWindowKey = '';
+    renderVirtualWindow();
     document.getElementById('selectedCount').textContent = 1;
     return;
   }
@@ -1457,6 +1593,11 @@ document.getElementById('clearNameBtn').addEventListener('click', () => {
   filterNames = [];
   render();
   toast('🔍 Đã xóa bộ lọc tên');
+});
+
+document.getElementById('extensionFilter').addEventListener('change', e => {
+  filterExtension = e.target.value;
+  render();
 });
 
 document.querySelectorAll('.star-btn').forEach(btn => {
@@ -1492,6 +1633,7 @@ document.getElementById('openFolderBtn').addEventListener('click', async () => {
   currentFolder = folder;
   document.getElementById('folderPath').textContent = folder;
   allImages = await window.api.getImages(folder);
+  updateExtensionOptions();
   selectedPaths.clear();
   cutPendingPaths.clear();
   // Load notes cho tất cả ảnh trong thư mục
@@ -1520,8 +1662,11 @@ document.getElementById('clearAllMetaBtn').addEventListener('click', async () =>
   for (const img of allImages) {
     img.stars = 0;
     img.color = 0;
-    await window.api.setMeta({ folderPath: currentFolder, filePath: img.fullPath, stars: 0, color: 0 });
   }
+  await window.api.setMetaBulk({
+    folderPath: currentFolder,
+    entries: allImages.map(img => ({ filePath: img.fullPath, stars: 0, color: 0 }))
+  });
   toast('✓ Đã xóa toàn bộ đánh dấu');
   render();
 });
@@ -1536,8 +1681,11 @@ document.getElementById('clearSelectedMetaBtn').addEventListener('click', async 
   for (const img of targets) {
     img.stars = 0;
     img.color = 0;
-    await window.api.setMeta({ folderPath: currentFolder, filePath: img.fullPath, stars: 0, color: 0 });
   }
+  await window.api.setMetaBulk({
+    folderPath: currentFolder,
+    entries: targets.map(img => ({ filePath: img.fullPath, stars: 0, color: 0 }))
+  });
   toast(`✓ Đã bỏ đánh dấu ${targets.length} ảnh`);
   render();
 });

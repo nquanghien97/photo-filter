@@ -494,6 +494,15 @@ ipcMain.handle('set-meta', async (_, { folderPath, filePath, stars, color }) => 
   saveMeta(folderPath, meta);
   return true;
 });
+ipcMain.handle('set-meta-bulk', async (_, { folderPath, entries }) => {
+  if (!Array.isArray(entries) || entries.length === 0) return true;
+  const meta = loadMeta(folderPath);
+  for (const { filePath, stars, color } of entries) {
+    meta[filePath] = { stars, color };
+  }
+  saveMeta(folderPath, meta);
+  return true;
+});
 ipcMain.handle('get-raw-thumbnail', async (_, filePath) => { return await getRawThumbnail(filePath); });
 
 // Lightbox: lấy ảnh chất lượng cao hơn (2500px) khi mở to
@@ -517,13 +526,28 @@ ipcMain.handle('paste-files', async (_, destFolder) => {
   try {
     let count = 0;
     const total = fileClipboard.paths.length;
+    let lastProgressAt = 0;
     for (const src of fileClipboard.paths) {
-      if (!fs.existsSync(src)) continue;
+      try { await fs.promises.access(src); } catch (_) { continue; }
       const dest = path.join(destFolder, path.basename(src));
-      if (fileClipboard.isCut) fs.renameSync(src, dest);
-      else fs.copyFileSync(src, dest);
+      if (fileClipboard.isCut) {
+        try {
+          await fs.promises.rename(src, dest);
+        } catch (err) {
+          // Cross-volume moves cannot be renamed; copy then remove the source.
+          if (err.code !== 'EXDEV') throw err;
+          await fs.promises.copyFile(src, dest);
+          await fs.promises.unlink(src);
+        }
+      } else {
+        await fs.promises.copyFile(src, dest);
+      }
       count++;
-      mainWindow.webContents.send('paste-progress', { done: count, total });
+      const now = Date.now();
+      if (now - lastProgressAt >= 100 || count === total) {
+        mainWindow.webContents.send('paste-progress', { done: count, total });
+        lastProgressAt = now;
+      }
     }
     const wasCut = fileClipboard.isCut, pastedPaths = [...fileClipboard.paths];
     if (fileClipboard.isCut) fileClipboard = { paths: [], isCut: false };
@@ -572,11 +596,24 @@ ipcMain.handle('save-note', async (_, { imagePath, note }) => {
 // Đọc note của nhiều ảnh cùng lúc (khi mở thư mục)
 ipcMain.handle('get-notes-bulk', async (_, imagePaths) => {
   const result = {};
-  for (const p of imagePaths) {
-    try {
-      const notePath = getNotePathForImage(p);
-      if (fs.existsSync(notePath)) result[p] = fs.readFileSync(notePath, 'utf8').trim();
-    } catch(e) {}
+  const pathsByDir = new Map();
+  for (const imagePath of imagePaths) {
+    const dir = path.dirname(imagePath);
+    if (!pathsByDir.has(dir)) pathsByDir.set(dir, []);
+    pathsByDir.get(dir).push(imagePath);
+  }
+  for (const [dir, images] of pathsByDir) {
+    let files;
+    try { files = new Set((await fs.promises.readdir(dir)).map(name => name.toLowerCase())); }
+    catch (_) { continue; }
+    await Promise.all(images.map(async imagePath => {
+      const notePath = getNotePathForImage(imagePath);
+      if (!files.has(path.basename(notePath).toLowerCase())) return;
+      try {
+        const note = (await fs.promises.readFile(notePath, 'utf8')).trim();
+        if (note) result[imagePath] = note;
+      } catch (_) {}
+    }));
   }
   return result;
 });
